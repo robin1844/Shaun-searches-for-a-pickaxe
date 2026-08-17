@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shaun Searches for a Pickaxe - A Text Adventure</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d0d0d;--surface:#141414;--border:#2a2a2a;--text:#d4d4d4;--dim:#777;--amber:#c8922a;--amber2:#e8b84b;--blue:#5a8aaf;--green:#7abf7a;--red:#bf6a6a;--font:'Courier New',Courier,monospace}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.75;min-height:100vh;display:flex;justify-content:center;padding:1rem}
+.skip-link{position:absolute;top:-9999px;left:0;background:var(--amber);color:#000;padding:.5rem 1rem;z-index:10;font-weight:bold}.skip-link:focus{top:0}
+#game-wrapper{width:100%;max-width:780px}header{border-bottom:1px solid var(--border);padding:1rem 0 .75rem}h1{font-size:1.4rem;color:var(--amber2);letter-spacing:.12em;text-transform:uppercase}#subtitle{font-size:.85rem;color:var(--dim);margin-top:.25rem}
+#status-bar{background:var(--surface);border:1px solid var(--border);border-top:none;padding:.5rem 1rem;font-size:.8rem;color:var(--dim);display:flex;gap:1.5rem;flex-wrap:wrap;align-items:center}#status-bar strong{color:var(--amber)}
+#mute-btn{background:transparent;border:1px solid var(--border);color:var(--dim);font:inherit;font-size:.75rem;padding:.2rem .6rem;cursor:pointer;margin-left:.5rem}#mute-btn:focus,.qbtn:focus,#cmd-submit:focus{outline:2px solid var(--amber2);outline-offset:2px}
+#output-region{background:var(--surface);border:1px solid var(--border);border-top:none;padding:1rem 1.25rem;min-height:420px;max-height:58vh;overflow-y:auto;scroll-behavior:smooth}.chunk{margin-bottom:1.25rem}.chunk h2{font-size:1.05rem;color:var(--amber2);margin-bottom:.5rem}.chunk p{margin-bottom:.45rem}.t-items{color:var(--green)}.t-exits{color:var(--blue)}.t-system{color:var(--dim);font-style:italic}.t-error{color:var(--red)}.t-success{color:var(--amber2);font-weight:bold}.t-score{color:var(--amber)}.t-npc{color:#a08060;font-style:italic}.chunk hr{border:0;border-top:1px solid var(--border);margin:.5rem 0}
+.cmd-sep{border-top:1px solid var(--border);padding-top:.6rem}.you-said-label,.i-said-label{font-size:.75rem;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}.you-said-text{color:var(--amber)}#sr-live{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#input-area{background:var(--surface);border:1px solid var(--border);padding:.75rem 1rem;display:flex;gap:.5rem;align-items:center}#input-area:focus-within{border-color:var(--amber)}#prompt-sym{color:var(--amber)}#cmd-input{flex:1;background:transparent;border:0;outline:0;color:var(--text);font:inherit;caret-color:var(--amber)}#cmd-submit,.qbtn{background:transparent;border:1px solid var(--border);color:var(--dim);font:inherit;font-size:.8rem;padding:.25rem .65rem;cursor:pointer}.qbtn:hover,#cmd-submit:hover,#sound-btn:hover{color:var(--text);border-color:var(--amber)}
+#quick-bar{border:1px solid var(--border);border-top:none;padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}#quick-label,#kb-hints{font-size:.75rem;color:var(--dim)}#kb-hints{padding:.5rem 1rem;border:1px solid var(--border);border-top:none}kbd{background:#1e1e1e;border:1px solid var(--border);padding:0 4px}#mute-btn:hover{color:var(--text);border-color:var(--amber)}#mute-btn.muted{color:var(--dim);border-style:dashed}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#cmd-input">Skip to command input</a>
+<div id="game-wrapper" role="application" aria-label="Shaun Searches for a Pickaxe text adventure">
+ <header><h1>Shaun Searches for a Pickaxe</h1><p id="subtitle">A text adventure about lawns, daughters, and dangerous optimism. Type HELP for commands. Progress saves automatically.</p></header>
+ <div id="status-bar" role="status" aria-label="Game status" aria-live="off"><span>Location: <strong id="s-loc">-</strong></span><span>Carrying: <strong id="s-carry">3</strong></span><span>Turns: <strong id="s-turns">0</strong></span><span>Score: <strong id="s-score">0 / 100</strong></span></div>
+ <main id="output-region" tabindex="-1" aria-label="Game transcript"></main>
+ <div id="sr-live" aria-live="polite" aria-atomic="true" aria-label="Game output"> </div>
+ <div id="input-area"><span id="prompt-sym" aria-hidden="true">&gt;</span><input id="cmd-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label=" "><button id="cmd-submit" aria-label="Submit command">Enter</button></div>
+ <div id="quick-bar" role="toolbar" aria-label="Quick commands"><span id="quick-label">Quick:</span><button class="qbtn" onclick="quickCmd('look')" aria-label="Look around">Look</button><button class="qbtn" onclick="quickCmd('inventory')" aria-label="Show inventory">Inventory</button><button class="qbtn" onclick="quickCmd('exits')" aria-label="List exits">Exits</button><button class="qbtn" onclick="quickCmd('repeat')" aria-label="Repeat last output">Repeat</button><button class="qbtn" onclick="quickCmd('help')" aria-label="Show help">Help</button><button class="qbtn" onclick="quickCmd('hint')" aria-label="Get a hint">Hint</button><button class="qbtn" onclick="quickCmd('restart')" aria-label="Restart game">Restart</button><button id="mute-btn" onclick="toggleAudio()" aria-label="Ambient sounds - low volume">Sounds: Low</button></div>
+ <p id="kb-hints" aria-hidden="true"><kbd>Enter</kbd> submit &nbsp;·&nbsp; <kbd>↑</kbd><kbd>↓</kbd> recall &nbsp;·&nbsp; <kbd>Tab</kbd> controls</p>
+</div>
+<script>
+"use strict";
+function rnd(a){return a[Math.floor(Math.random()*a.length)]}function inc(a,b){return a.toLowerCase().includes(b.toLowerCase())}function wrd(s,...w){return w.some(x=>new RegExp('\\b'+x+'\\b','i').test(s))}function norm(s){return s.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim()}
+
+const ITEMS={
+ dog_treats:{name:'bag of dog treats',art:'a',inv:true,desc:`A small bag of chicken-flavoured treats. Fletcher considers the sound of this bag opening to be a legally binding promise.`,use_resp:`You shake the bag. Somewhere nearby, Fletcher's ears achieve full deployment.`},
+ ball_string:{name:'ball of string',art:'a',inv:true,desc:`A proper ball of string. It cannot level a lawn, but it creates the comforting impression that you came prepared.`},
+ pocket_fluff:{name:'pocket fluff',art:'some',inv:true,desc:`A compacted tuft of pocket fluff. Its continued presence says more about loyalty than utility.`},
+ brass_key:{name:'small brass key',art:'a',room:null,desc:`A small brass key, damp with garden soil and decorated with one unmistakable Fletcher tooth-mark.`},
+ work_gloves:{name:'heavy gardening gloves',art:'some',room:null,desc:()=>`Thick leather gardening gloves.${G.flags.gloves_worn?' You are wearing them and feel qualified to negotiate with brambles.':' They look capable of turning nettles from a crisis into an inconvenience.'}`},
+ pancake_plan:{name:'Operation Pancake plan',art:'the',room:null,desc:`A sheet headed OPERATION PANCAKE. One daughter has written a meticulous numbered scheme; the other has added arrows, doodles and the words "DAD DELAY strategy: Initiated." It says something about the target being behind the shed; identifies three defences: something that bites, something that has seized, and something hidden in darkness. A footnote reads: "Emergency illumination currently assigned to Quentin."`},
+ vegetable_oil:{name:'bottle of vegetable oil',art:'a',room:null,desc:`A small bottle of vegetable oil supplied by Sarah with reservations. It is not a recognised bicycle maintenance product, but neither is the bicycle recognisably maintained.`},
+ head_torch:{name:'elasticated head torch',art:'an',room:null,desc:()=>`A small LED head torch with an elastic strap.${G.flags.torch_on?' It is switched on and illuminating whichever domestic crisis you face.':' Quentin has surrendered it without protest.'}`},
+ ancient_nugget:{name:'ancient Chicken McNugget',art:'an',room:null,desc:`A McDonald's Chicken McNugget from a Happy Meal last February. Time has made it smaller, harder and considerably more authoritative. Eating it would be an act of biological vandalism.`},
+ pickaxe:{name:'missing pickaxe',art:'the',room:null,desc:`Your pickaxe: wooden shaft, iron head, reassuring weight. It has survived its concealment with more dignity than the tandem.`},
+ quentin:{name:'Quentin the rubber duck',art:'the',room:'shaun_shed',fixed:true,desc:()=>G.flags.torch_found?`Quentin, the yellow rubber duck in tiny headphones. The head torch that had been looped around him has now been removed.`:`Quentin, your yellow rubber duck in tiny headphones. Your daughters have looped an elasticated head torch around him, apparently because a rubber duck is somewhere you rarely search for outdoor equipment.`,take_resp:`Quentin has a vital private role in the podcast operation. He stays.`},
+ old_wrapper:{name:'old Kit Kat wrapper',art:'an',room:'beside_shed',fixed:true,desc:`An empty, weathered Kit Kat wrapper in the large plant pot. It is presumably an archaeological remnant of Steven's last visit.`,take_resp:`You consider retrieving the old wrapper, but there are more important things to do than reopening the case of Steven's historic garden litter.`},
+ tool_chest:{name:'green metal tool chest',art:'the',room:'beside_house',fixed:true,desc:()=>G.flags.chest_open?`The green metal tool chest stands open. Its useful contents have been removed, leaving only a washer, two screws and the smell of responsibility.`:`A low green metal tool chest beneath the fence. Its brass lock is closed.`,take_resp:`The tool chest is heavy, awkward and demonstrably happier where it is.`},
+ shaun_gnome:{name:'red-hatted garden gnome',art:'the',room:'behind_shed',fixed:true,desc:()=>`The old garden gnome stands between the bikes and the fence.${G.flags.portal_open?' An indigo-violet portal shimmers behind him.':' He winks with the confidence of someone about to make your day less geographically sensible.'}`,take_resp:`The gnome is a fixed point in the garden and knows it.`},
+ steven_gnome:{name:'fishing garden gnome',art:'the',room:'beside_steven',fixed:true,desc:`Steven's tidier gnome holds a fishing rod and looks professionally satisfied with interdimensional transport.`,take_resp:`The gnome belongs to Steven, Scotland and possibly a higher power.`}
+};
+
+const ROOMS={
+ shaun_shed:{name:"Shaun's Shed",desc_l:()=>`All adventure games that feature Shaun absolutely need to start in Shaun's shed, of course, so this is where we first find our hero. You came here for the entirely practical purpose of collecting the pickaxe and beginning work on the front garden. That was the plan, anyway.\n\nThe shed is six feet by four, leans slightly and contains enough podcasting equipment to communicate with submarines. Soundproofing foam covers the walls. A mixing desk, two laptops, a fixed microphone and a determined ecosystem of cables occupy the worktop.\n\nYour office chair waits before the desk. Pairs of headphones hang from hooks. Quentin, the small rubber duck in tiny headphones, sits beside the empty mug.\n\nOn the end wall, two sturdy tool brackets are conspicuously empty. This is where your pickaxe lived before your daughters decided that allowing you to remodel the front garden personally represented an unacceptable risk. A note explaining their misplaced concerns had been pinned to one of these brackets, until you pulled it off and dropped it into the bin in the corner.`,desc_s:()=>`Your podcasting shed: microphone, chair, cables, Quentin, the bin containing your daughters' note and the accusingly empty pickaxe brackets.`,exits:{east:'beside_shed',e:'beside_shed',outside:'beside_shed','leave shed':'beside_shed'},feats:{'shed':`Six feet by four, slightly askew and doing heroic work as a recording studio, tool store and compulsory adventure-game starting point.`,'podcasting equipment':`A mixing desk, laptops, microphone, headphones and enough cable to make a submarine feel heard.`,'walls':`The shed walls lean slightly but remain committed. Most of their visible surface is covered in soundproofing foam.`,'hooks':`Small hooks hold the studio headphones in disciplined pairs.`,'empty brackets':`Two sturdy wall brackets, precisely pickaxe-shaped and currently supporting nothing except your suspicions. A pinhole marks where your daughters attached their warning note.`,'pickaxe brackets':`Two sturdy wall brackets, precisely pickaxe-shaped and currently supporting nothing except your suspicions. A pinhole marks where your daughters attached their warning note.`,'tool rack':`The little tool rack is intact. Only the pickaxe is missing, which feels pointed in every sense.`,'bin':`A small wastepaper bin in the corner. On top lies the note you pulled from the pickaxe brackets.`,'note':`Your daughters' note reads: "Dear Dad. We love you. This is why we have removed the pickaxe before you turn the front garden into an open-cast mine. Please trust us. P.S. Fletcher supports this decision, although he may not understand it."`,'office chair':`Your ageing swivel chair has shaped itself around your bucksome behind over hundreds of podcast episodes. You can SIT IN CHAIR.`,'headphones':`Closed-back studio headphones, ready for work that is not currently being done because you are thinking about earthworks.`,'mixing desk':`Three channels, satisfying sliders and no obvious setting labelled LOCATE AGRICULTURAL IMPLEMENT.`,'laptops':`Two laptops running recording software. Searching the internet for "daughters hid pickaxe" produces advice aimed at a very small demographic.`,'microphone':`A large condenser microphone on its boom arm. It has recorded many strong opinions and no confessions from your daughters.`,'cables':`XLR, USB and unidentified cables tangled beneath the worktop. None is thick enough to be a pickaxe handle.`,'soundproofing':`Dense foam panels that explain why nobody heard your disappointed noise when you found the brackets empty.`,'worktop':`A length of kitchen countertop supporting the archaeology of podcasting.`,'mug':`An empty mug reading I'D RATHER BE PODCASTING. At present you would rather be finding a pickaxe.`,'quentin':()=>ITEMS.quentin.desc},npcs:[]},
+ beside_shed:{name:"Beside Shaun's Shed",desc_l:`You step into a hot Manchester afternoon at the top of the back garden. The shed is west; the lawn and house lie downhill to the south.\n\nCracked terracotta pots lean against the fence beside a tired hosepipe, an unopened bag of compost and a wooden wind chime too warm to move. A large plant pot contains nothing more exciting than an old red chocolate wrapper.\n\nA narrow gap leads north behind the shed, where the family's collection of retired bicycles has been gathering rust and strategic importance.`,desc_s:`The warm top corner of the garden beside the shed. Pots and compost line the fence; the house is downhill.`,exits:{west:'shaun_shed',w:'shaun_shed',shed:'shaun_shed',north:'behind_shed',n:'behind_shed','behind shed':'behind_shed',south:'behind_house',s:'behind_house',garden:'behind_house',house:'behind_house'},feats:{'shed':`Your six-by-four podcasting shed leans nearby, looking as though it started the afternoon without a pickaxe and intends to finish it the same way.`,'lawn':`The back lawn slopes downhill toward the house. Unlike the front lawn, it retains some respect for conventional geometry.`,'house':`Your familiar brick semi waits at the bottom of the garden, kitchen door ajar.`,'plant pots':`Terracotta pots in several sizes and stages of collapse. The large one holds an empty Kit Kat wrapper, presumably an archaeological remnant of Steven.`,'large plant pot':`A big terracotta pot. Its old wrapper is empty, weathered and already beyond surprise.`,'chocolate wrapper':`An old red chocolate wrapper lies in the pot. It is empty and has already made its full contribution to a previous adventure.`,'narrow gap':`A tight route between shed and fence. Retired bicycles and brambles wait beyond it.`,'retired bicycles':`Several old bicycles are visible through the gap, rusting with patient strategic importance.`,'hosepipe':`A green hosepipe coiled with the passive aggression of something that remembers being put away badly.`,'compost':`An unopened bag labelled SPRING PLANTING MIX. The spring concerned has filed a missing-person report.`,'wind chime':`Four wooden tubes hanging in complete stillness. Even the breeze is sheltering from the heat.`,'fence':`A sound wooden fence, slightly better painted on the neighbour's side. Diplomacy continues.`,'back garden':`The familiar sloping lawn, patio, flowerbeds and scattered evidence of Fletcher.`},npcs:[]},
+ behind_shed:{name:"Behind Shaun's Shed",desc_l:()=>`You squeeze into the narrow space between shed and fence. Old bicycles crowd both sides: a racer without a saddle, a mountain bike with flat tyres and, at the very back, a tandem whose cycling career is now largely theoretical.\n\n${G.flags.brambles_cleared?'The defeated brambles lie flattened against the fence, leaving your arms a clear route to the bicycles.':'Brambles have colonised the gap, barring the way to the rearmost bicycles.'} ${G.flags.chain_oiled?'The chain that bound the back two bicycles is now oily, loose and ready to come away.':'A rusted, thoroughly seized chain secures the rearmost bicycles together.'} ${G.flags.torch_on?'Your head torch fills the recess beyond them with a clean, useful beam.':'The space beyond them remains black with shadow.'}\n\nAt the fence stands the red-hatted garden gnome, ceramic beard immaculate, expression intolerably knowing.${G.flags.pickaxe_revealed?' Beneath the shifted tandem lies a long tarpaulin-wrapped bundle: the missing pickaxe.':''}`,desc_s:()=>`Behind the shed: old bikes, ${G.flags.brambles_cleared?'flattened':'hostile'} brambles, a ${G.flags.chain_oiled?'loosened':'seized'} chain, a ${G.flags.torch_on?'brightly lit':'dark'} recess and the winking gnome.${G.flags.pickaxe_revealed?' The uncovered pickaxe waits beneath the tandem.':''}`,exits:{south:'beside_shed',s:'beside_shed','beside shed':'beside_shed',north:'portal',n:'portal',portal:'portal','through portal':'portal'},hiddenExit:'portal',feats:{'old bicycles':()=>`A racer, a mountain bike and the ancient tandem.${G.flags.chain_oiled?' The chain that bound the back two has yielded and now hangs loose.':' A rusted chain binds the back two together.'}`,'racer':`Once racing green; now racing rust. It has no saddle but retains aerodynamic optimism.`,'saddle':`The racer's saddle is absent. Given the state of the bicycle, this is probably the kindest possible outcome.`,'mountain bike':`Flat tyres, one brake lever and no documented mountain experience.`,'flat tyres':`The mountain bike's tyres are so flat that their relationship with inflation is now purely historical.`,'brake lever':`One brake lever remains. It operates nothing discernible, but does so with confidence.`,'tandem':()=>G.flags.pickaxe_revealed?`The tandem has been shifted. Beneath its frame is the tarpaulin-wrapped pickaxe.`:`A two-person bicycle reduced to a large rusty barricade.${G.flags.brambles_cleared?' The brambles no longer prevent you reaching it.':' Brambles prevent you getting close enough to move it.'}${G.flags.chain_oiled?' Its binding chain is loose.':' It remains bound by the seized chain.'}${G.flags.torch_on?' The head-torch beam reveals a long shape beneath it.':' The recess beneath it remains too dark to search.'}`,'brambles':()=>G.flags.brambles_cleared?`The brambles lie flattened and defeated, having met the gardening gloves. They no longer bar your way.`:`Thick brambles block your arms and snag your clothes. Heavy gloves would make this negotiation fairer.`,'rusted chain':()=>G.flags.chain_oiled?`The chain is oily, flexible and no longer secures the bicycles.`:`A thoroughly seized bicycle chain still binds the rearmost bicycles. Some lubricant might persuade it to remember movement.`,'dark recess':()=>G.flags.torch_on?`Your head torch illuminates the recess. There is definitely a long wrapped shape under the tandem.`:`The space behind the tandem is too dark to search safely.`,'shadow':()=>G.flags.torch_on?`The head torch has driven the shadows out of the recess. They have retreated to less strategically important corners.`:`Deep shadow hides the ground beneath the tandem.`,'tarpaulin':()=>G.flags.pickaxe_revealed?`A weathered tarpaulin had been wrapped around the pickaxe. It has protected the tool better than it has protected your patience.`:`A suggestion of tarpaulin lies somewhere beneath the tandem, but the remaining defences make certainty difficult.`,'fence':`The back fence is very close. There is just enough room for a gnome, several bikes and one daughters' conspiracy.`,'gnome':()=>ITEMS.shaun_gnome.desc},npcs:[]},
+ behind_house:{name:"Behind Shaun's House",desc_l:`The back garden slopes uphill toward the shed. Its lawn is reasonably level, which feels almost provocative compared with the front. The kitchen window stands open beside the slightly ajar back door.\n\nA rotary washing line turns at exactly Shaun-forehead height. On the patio, a round wooden table and four chairs have survived another winter without receiving the varnish promised to them. Bright chrysanthemums sit beneath the window.\n\nFrom the kitchen comes Sarah's humming and the occasional burst of laughter. Upstairs, your daughters' voices drift through an open window as they play online with friends, sounding conspicuously innocent.`,desc_s:`The back garden slopes toward the shed. The kitchen door is open, Sarah is inside, and the washing line remains at forehead height.`,exits:{north:'beside_shed',n:'beside_shed',uphill:'beside_shed',east:'beside_house',e:'beside_house','side passage':'beside_house',south:'kitchen',s:'kitchen',kitchen:'kitchen',inside:'kitchen'},feats:{'back garden':`A familiar suburban garden sloping uphill toward the shed, with lawn, patio, flowers and a washing line positioned by an enemy of foreheads.`,'back lawn':`A serviceable lawn with only the ordinary number of lumps. Fletcher prefers the front garden, where his work reaches greater conceptual depth.`,'shed':`Your podcasting shed waits at the top of the slope, leaning in its usual supportive fashion.`,'kitchen':`Through the open door and window, the kitchen appears warm, bright and occupied by Sarah.`,'sarah':`Sarah is inside the kitchen, humming with the composure of someone whose family plan is proceeding precisely on schedule.`,'daughters':`Their voices and game sound effects drift from upstairs. They sound far too innocent to have organised anything involving a JCB.`,'patio':`A modest paved area supporting the table, chairs and several years of postponed varnishing.`,'washing line':`A rotary line bearing shirts, socks and the accumulated memory of many forehead impacts.`,'patio table':`A round wooden table with a cup ring, a dry leaf and no pickaxe.`,'garden chairs':`Four slightly wobbly chairs. You can SIT IN CHAIR, although the search will not progress while you do.`,'chrysanthemums':`Bright flowers beneath the kitchen window — cheerful, colourful and very Sarah.`,'kitchen window':`The open window frames a kettle, Sarah and an atmosphere of withheld information.`,'back door':`A dark-grey wooden door, open just enough to admit you to the kitchen.`,'upstairs window':`Voices, laughter and game sound effects drift down. Your daughters are supposedly far too occupied to know anything about heavy tools.`},npcs:[]},
+ kitchen:{name:"The Kitchen",desc_l:`The kitchen is warm, bright and comfortably busy. The kettle occupies its usual position of authority beside a regiment of mugs. A radio murmurs on the windowsill. Cupboards, a fridge and a family noticeboard cover the walls.\n\nA wooden table stands in the middle with four chairs around it. Beneath the table is the dim territory of dropped cutlery, Fletcher investigations and things everyone has agreed not to notice. A small bottle of vegetable oil stands beside the cooker.\n\nSarah is here with a mug of tea, wearing the expression of someone who knows considerably more than she intends to say. The stairs lead farther into the house, but she has positioned herself with tactical precision. Above, your daughters are playing online with friends.`,desc_s:()=>`Sarah's kitchen: kettle, table, chairs, cupboards and the forbidden stairs.${G.flags.nugget_found&&!G.flags.nugget_disposed&&!G.flags.nugget_eaten?' The ancient nugget remains an active public-health concern.':''}`,exits:{north:'behind_house',n:'behind_house',outside:'behind_house','back garden':'behind_house'},feats:{'kitchen table':`A solid wooden table marked by family meals, tea mugs and one pen line nobody admits making. You can LOOK UNDER TABLE.`,'kitchen chairs':`Four wooden chairs. One is yours by habit rather than law. You can SIT IN CHAIR.`,'under table':()=>G.flags.nugget_found?`Beneath the table: crumbs, a lost felt-tip lid and the place where the ancient McNugget waited through several governments of dust.`:`The shadows beneath the table conceal crumbs, a felt-tip lid and something small and unnervingly breaded.`,'dropped cutlery':`A spoon and a butter knife occupy the floor beneath the table, awaiting the household archaeology team.`,'felt-tip lid':`A blue felt-tip lid with no pen in sight. Somewhere upstairs, an uncapped felt tip is quietly becoming permanent.`,'kettle':`The kettle: reliable, slightly furred with Manchester water and never more than ten minutes from employment.`,'mugs':`Sarah's mug collection. Yours says I'M NOT ARGUING, I'M PODCASTING.`,'radio':`A local station discussing traffic. There is a brief mention of a low-loader carrying construction equipment nearby.`,'windowsill':`The windowsill supports the radio and a few crumbs, but nothing with a handle suitable for breaking up soil.`,'cupboards':`Plates, pans, spices and an assortment of snacks whose locations you know rather better than you pretend.`,'fridge':`Magnets, family photographs and a shopping list reading MILK, BREAD, TURF? The last entry has been heavily scribbled out.`,'fridge magnets':`A cheerful jumble of alphabet letters, holiday souvenirs and one magnetic takeaway number that has survived three changes of menu.`,'family photographs':`A collection of smiling family photographs. In none of them are your daughters operating heavy plant machinery, which now feels like an omission.`,'shopping list':`MILK, BREAD, TURF? The final item has been attacked with a pen but remains entirely legible.`,'noticeboard':`Appointments, takeaway menus and a suspiciously recent leaflet for plant-hire insurance.`,'plant-hire leaflet':`A glossy leaflet promising diggers, loaders and operators for projects of every size. A telephone number has been neatly underlined.`,'vegetable oil':`A modest bottle by the cooker. It may loosen something rusty, although no competent mechanic should hear about it.`,'stairs':`The stairs lead to the bedrooms. Sarah occupies the route with the calm finality of a locked oak door.`,'cooker':`The cooker is off. Beside it stands the vegetable oil.`,'window':`The open window looks over the back garden and provides Sarah with excellent domestic surveillance.`,'mug of tea':`Sarah's tea remains within her easy reach. It is the calm centre of the entire conspiracy.`},npcs:['sarah']},
+ beside_house:{name:"Beside Shaun's House",desc_l:`The narrow side passage runs between brickwork and fence. Three wheelie bins stand in municipal order: grey for general waste, blue for recycling and green for garden waste. The lawnmower waits beside them, relieved that the front lawn has been declared temporarily beyond its competence.\n\nBeneath the fence is a low green metal tool chest with a brass lock. You remember buying it. You do not remember putting anything useful in it, which does not distinguish it from most storage.\n\nAt the southern end, the wooden gate opens onto the front garden. Fletcher's nose appears around it, followed by the rest of Fletcher.`,desc_s:()=>`The side passage contains three bins, the lawnmower, the ${G.flags.chest_open?'open':'locked'} green tool chest and the gate to the front garden.`,exits:{north:'behind_house',n:'behind_house','back garden':'behind_house',south:'front_garden',s:'front_garden','front garden':'front_garden',gate:'front_garden'},feats:{'side passage':`A narrow strip of paving between the warm brick wall and the fence, chiefly used for bins, mower storage and secret documents.`,'brickwork':`The house brickwork is warm, solid and innocent of any involvement in the missing-tool conspiracy.`,'wheelie bins':`Grey for rubbish, blue for recycling, green for garden waste. Civilisation, separated by lid colour.`,'grey bin':`The general-waste bin. It is the correct destination for food that has developed historical significance.`,'blue bin':`The recycling bin is pleasingly full of cardboard, tins and evidence of virtue.`,'green bin':`Grass cuttings and hedge trimmings slowly becoming philosophy.`,'general waste':`Ordinary household rubbish, plus room for one dangerously historic nugget.`,'recycling':`Cardboard and tins, sorted with the quiet moral authority of a correctly used blue bin.`,'garden waste':`Grass cuttings, hedge trimmings and the long, slow beginnings of compost.`,'lawnmower':`A petrol mower in decent condition. On the front lawn it would bounce like a shopping trolley descending steps.`,'side gate':`A wooden gate with a simple latch. Beyond it lies the front garden and the scene of the proposed earthworks.`,'fence':`A close-boarded fence providing privacy and somewhere for a tool chest to lurk.`,'brass lock':()=>G.flags.chest_open?`The little brass lock hangs open, its authority ended by Fletcher's key.`:`A small brass lock secures the tool chest. Its keyhole looks approximately Fletcher-key-sized.`,'tool chest':()=>ITEMS.tool_chest.desc,'storage':`The side passage has become storage by the simple domestic process of repeatedly leaving things in it.`,'fletcher':`Fletcher's head has disappeared into the front garden — presumably along with the rest of him.`},npcs:[]},
+ front_garden:{name:"The Front Garden",desc_l:()=>`The front garden is a modest rectangle of grass with the topography of a small and politically unstable country. It has always been uneven, but Fletcher's programme of unauthorised excavation has added fresh valleys, ridges and one hole with what appears to be its own weather.\n\nYou have attacked the worst weeds with the strimmer — the usual British name for a string trimmer — leaving clipped nettles and dock leaves along the low brick wall. The mower remains unusable unless you wish to reproduce the sensation of riding a washing machine down a staircase.\n\nA short path runs from the front door to the gate. Flowerbeds flank the lawn. Fletcher stands near the largest patch of disturbed soil, tail moving with the confidence of a contractor awaiting payment.${G.flags.front_lawn_examined?' The disturbed patch now looks very much like somewhere Fletcher buried something.':''}`,desc_s:()=>`The disastrously lumpy front lawn, clipped weeds and Fletcher's latest excavation.${G.flags.key_found?' Fletcher looks innocent in the specific manner of the guilty.':''}`,exits:{north:'beside_house',n:'beside_house','side passage':'beside_house',home:'beside_house'},feats:{'front garden':`Small, beloved and currently shaped like a relief map produced during an earthquake.`,'grass':`The grass has survived the strimmer but cannot disguise the rises, dips and unauthorised Fletcher works beneath it.`,'lumpy lawn':`The lawn rises and falls beneath your shoes. Some lumps are historic; others bear Fletcher's recent signature. Levelling it properly will require more than optimism and a mower.`,'valleys and ridges':`The miniature valleys collect water; the ridges challenge ankles. Fletcher regards both as a promising start.`,'fletcher holes':`A collection of holes ranging from exploratory divots to one ambitious project that may have planning permission.`,'disturbed soil':()=>G.flags.key_found?`Loose earth where Fletcher surrendered the brass key. He has already begun considering an extension.`:`Fresh soil beside Fletcher's paws. Something small and metallic gives the faintest click when his claw strikes it.`,'clipped weeds':`The strimmer has reduced the weeds to tactical stumps. They will return; weeds regard defeat as scheduling.`,'nettles':`The nettles have been strimmed down to resentful green stumps.`,'dock leaves':`Broad dock leaves lie clipped beside the wall, ready to recover the instant your attention wanders.`,'strimmer':`The string trimmer is back in the shed. It handled the weeds but could do nothing about the landscape beneath them.`,'mower':`The mower is waiting beside the house, sensibly refusing the present terrain.`,'low wall':`A low brick wall warm from the sun. Sitting on it is possible and achieves almost nothing.`,'front path':`Concrete slabs from door to gate, reasonably level and therefore smug.`,'gate':`The gate opens toward the side passage. Fletcher has never regarded it as a meaningful limit on ambition.`,'flowerbeds':`Lavender, a brave rose and several plants selected by Sarah after rejecting your suggestion of "whatever survives."`,'front door':`The front door is locked from inside. Sarah has made the kitchen the approved point of entry.`},npcs:['fletcher']},
+ portal:{name:'The Portal',desc_l:()=>`The gnome's beard twitches and an ellipse of indigo-violet light opens between places. It pulses gently and smells, inexplicably, of fresh laundry.\n\nYou step into a sound like hundreds of tiny bells. Direction becomes a matter of opinion. For one suspended moment, Manchester and Scotland appear equally close.\n\nThe light gathers ahead. Going THROUGH will complete the journey; going BACK will return you to where common sense last had a chance.`,desc_s:`Impossible light, tiny bells and the scent of clean washing. THROUGH continues; BACK retreats.`,exits:{through:'portal_dest',continue:'portal_dest',back:'portal_back'},feats:{'gnome beard':`The ceramic beard twitches at the edge of the portal, which is more movement than ceramic conventionally permits.`,'ellipse':`An upright ellipse of light, approximately person-sized and wholly unconcerned with Euclidean restraint.`,'indigo light':`A colour unable to commit to violet or blue. Looking at it too long makes weekdays feel optional.`,'tiny bells':`The sound has no visible source and excellent timing.`,'fresh laundry smell':`Clean cotton, warm air and no scientific explanation.`,'manchester':`Manchester appears impossibly close in one direction, although distance has become more of a suggestion here.`,'scotland':`Scotland shimmers just as close in the other direction, looking significantly hotter than expected.`,'portal':`A person-shaped opening between Manchester and Scotland, apparently maintained by garden gnomes.`},npcs:[]},
+ beside_steven:{name:"Beside Steven's Shed",desc_l:`You emerge beside Steven's garden shed into Scottish sunshine of suspicious intensity. The shed is large, newly painted and sufficiently organised to make your own shed feel personally criticised. Tools hang in labelled rows behind its locked window.\n\nSteven's fishing gnome stands by the portal site. A gravel path runs south through immaculate lawns toward the broad patio behind Scott Towers. Topiary microphones, ornamental fountains and a peacock occupy the middle distance.\n\nThe heat presses down. Even the gravel seems to be reconsidering movement.`,desc_s:`Beside Steven's immaculate shed. The portal gnome waits; the hot gravel path leads south to the patio.`,exits:{north:'portal',n:'portal',portal:'portal',home:'portal',south:'steven_patio',s:'steven_patio',garden:'steven_patio',patio:'steven_patio'},feats:{'scottish sunshine':`The Scottish sunshine is fierce, unwavering and apparently determined to disprove several national stereotypes at once.`,'garden shed':`Large, freshly painted and locked. Through the window, trowels are arranged by size and moral worth.`,'shed window':`Labelled drawers, spotless tools and absolutely no Manchester pickaxe.`,'tools':`Spotless garden tools hang in labelled rows behind the locked shed window. None is your pickaxe.`,'labelled rows':`Every tool has a labelled place. You try not to think about your own shed too severely.`,'portal site':`Steven's fishing gnome guards the patch where the portal opens. Interdimensional travel has left the gravel remarkably tidy.`,'gravel path':`Lovingly raked gravel, hot enough to make each crunch sound tired.`,'immaculate lawns':`Steven's lawns are flat, clipped and offensively accomplished. They contain no Fletcher.`,'broad patio':`The broad stone patio lies south, shaded by a vast parasol and occupied by Steven.`,'scott towers':`The grey Gothic house rises beyond the patio, turreted, impressive and currently defended by Morag.`,'topiary microphones':`Hedges clipped into professional microphones. One resembles a minidisc player having a difficult day.`,'ornamental fountains':`Three fountains of escalating ambition. The largest pours water from a stone coffee cup.`,'peacock':`A peacock crosses the lawn with decorative self-belief.`,'heat':`The heat presses down with the confidence of weather that knows nobody expected it in Scotland.`,'fishing gnome':()=>ITEMS.steven_gnome.desc},npcs:[]},
+ steven_patio:{name:"Steven's Patio",desc_l:`A broad stone patio spreads behind Scott Towers. Wrought-iron furniture stands beneath a vast parasol, its cushions dark green tartan. Beyond it are immaculate lawns, rose beds, fountains and the grey Gothic bulk of the house to the South.\n\nSteven sits in a patio chair with a glass of ice-cold lemonade, a battery fan and Cocoa resting beside him. Onie, the yellow Labrador puppy, is asleep beneath the table with all four paws pointing in different administrative directions.\n\nSteven does not get up. He turns his bald head toward you and asks what brings you all the way from Manchester on such an awfully hot day. Then, after a hopeful pause, he asks whether you happened to bring any Kit Kats.`,desc_s:`Steven remains beneath the parasol with his lemonade, fan, Cocoa and sleeping Onie. The path north returns to the shed and portal.`,exits:{north:'beside_steven',n:'beside_steven',shed:'beside_steven','back to portal':'beside_steven'},feats:{'stone patio':`A broad expanse of warm stone behind Scott Towers, large enough for furniture, dogs and one resolutely stationary podcaster.`,'patio furniture':`Wrought-iron chairs and a glass-topped table beneath the parasol. The tartan cushions are too warm despite being Scottish.`,'tartan cushions':`Dark green tartan cushions, handsome, well padded and several degrees warmer than comfort recommends.`,'parasol':`A vast cream parasol doing the work of a small roof.`,'immaculate lawns':`Perfectly clipped lawns stretch away from the patio. Steven owns no Fletcher and the difference is visible.`,'fountains':`Ornamental fountains send sparkling water into the hot air, making the heat look almost civilised.`,'gothic house':`Scott Towers at close quarters. Large, grey, gothically detailed stonework. The back door is slightly ajar.`,'iced drink':`A tall glass of ice-cold lemonade, beaded with condensation and guarded by Steven.`,'lemonade':`A tall glass of ice-cold lemonade, beaded with condensation and guarded by Steven.`,'glass':`Steven's glass contains ice-cold lemonade and enough condensation to make it the most attractive object in Scotland.`,'battery fan':`A small fan pointing continuously at Steven with the devotion of a courtier.`,'cocoa':`Cocoa, Steven's chocolate Labrador and guide dog, watches you with calm intelligence.`,'coco':`Cocoa, Steven's chocolate Labrador and guide dog, watches you with calm intelligence.`,'onie':`Onie sleeps under the table, puppy paws arranged according to no known geometry.`,'puppy paws':`Four yellow paws point in different administrative directions beneath the table.`,'kit kats':`You did not bring any Kit Kats. Steven accepts this with the quiet disappointment of a man who thought teleportation ought to include catering.`,'scott towers':`Scott Towers at close quarters. Large, grey, gothically detailed stonework. The back door is slightly ajar.`,'patio table':`A glass-topped wrought-iron table holding lemonade, sun cream and no evidence whatsoever.`,'sun cream':`A bottle of high-factor sun cream sits on the table, vindicating whoever checked the Scottish forecast.`,'patio chair':`Steven's chair is broad, shaded and currently occupied. Other chairs are available if you wish to SIT.`,'rose beds':`Roses in red, cream and pale pink, all coping with the heat better than Steven.`},npcs:['steven']}
+};
+
+const NPCS={
+ fletcher:{name:'Fletcher',rooms:['front_garden'],examine:`Fletcher: a solid, enthusiastically constructed hound. Soil powders his nose and his tail is broadcasting innocence at a frequency nobody believes.`,take:`Fletcher is a companion, not an inventory item. He would also be extremely difficult to fold.`,talk:()=>G.flags.key_found?`Fletcher sneezes soil onto your shoe and looks ready for the next phase of landscape development.`:`Fletcher looks at you, looks at your pocket containing the dog treats, then looks meaningfully at the disturbed soil. Negotiations have opened.`},
+ sarah:{name:'Sarah',rooms:['kitchen'],examine:`Sarah: your partner, broad Lancashire, warm as fresh bread and currently concealing amusement behind a mug of tea.`,take:`Sarah gently removes your hand. "I'm not luggage, love. And you're not going upstairs."`,talk:()=>{if(!G.flags.plan_read)return[`"Ay up, love," Sarah says. "Girls are upstairs gaming. And no, you're not going up there interrogating anybody over a garden tool."`,`She glances toward the side passage. "If I were you, I'd look where Fletcher's been digging. He had summat shiny earlier."`];if(!G.flags.oil_received)return[`Sarah reads the Operation Pancake plan and laughs. "They've proper planned this, haven't they? Something seized... you'll be wanting a bit of oil."`,`She decants vegetable oil into a small bottle. "Don't tell anybody who knows bicycles that I gave you this."`];return`"You've got your oil, love. Leave the upstairs prosecution alone and go wrestle with your bicycles."`}},
+ steven:{name:'Steven',rooms:['steven_patio'],examine:`Steven: portly, bald, magnificently shaded and entirely unwilling to rise from his patio chair in this heat.`,take:`Steven raises one eyebrow. "Shaun, I am your co-host, not carry-on luggage."`,talk:()=>{G.flags.steven_knows_pickaxe=true;return[`Steven asks again what has brought you all the way from Manchester in this heat, and whether you happened to bring any Kit Kats. You admit that you did not. He receives this news with quiet dignity.`,`You explain that your daughters have hidden your pickaxe. Steven considers this over a sip of lemonade. "I have absolutely no idea where it is," he says, "but I'm pretty certain it isn't anywhere around here. Your daughters are devious, Shaun, but transporting a pickaxe to Scotland would show a level of logistical commitment even I would consider excessive."`]}}
+};
+
+const G={turns:0,score:0,flags:{},location:'shaun_shed',portalFrom:null,lastObject:null,history:[],histIdx:-1,gameOver:false,visited:new Set(),inv:['dog_treats','ball_string','pocket_fluff'],lastText:'',awaitingRestartConfirm:false};
+const outEl=document.getElementById('output-region'),srEl=document.getElementById('sr-live');let curChunk=null,srBuf=[],_pendingCmd='',speechSuppressed=false;
+function startChunk(h){curChunk=document.createElement('section');curChunk.className='chunk';if(_pendingCmd){let d=document.createElement('div');d.className='cmd-sep';d.setAttribute('aria-hidden','true');let a=document.createElement('h3');a.className='you-said-label';a.textContent='You said:';let b=document.createElement('p');b.className='you-said-text';b.textContent=_pendingCmd;let c=document.createElement('h3');c.className='i-said-label';c.textContent='I said:';d.append(a,b,c);curChunk.appendChild(d);_pendingCmd=''}if(h){let e=document.createElement('h2');e.textContent=h;curChunk.appendChild(e);srBuf=[h]}else srBuf=[];outEl.appendChild(curChunk)}
+function op(t,c){if(t===undefined||t===null)return;String(t).split('\n').forEach(x=>{let p=document.createElement('p');if(c)p.className='t-'+c;p.textContent=x;(curChunk||outEl).appendChild(p);srBuf.push(x)})}function ohr(){let e=document.createElement('hr');e.setAttribute('aria-hidden','true');curChunk.appendChild(e)}function endChunk(){let t=srBuf.join('\n');G.lastText=t;if(!speechSuppressed){srEl.textContent='';void srEl.offsetWidth;srEl.textContent=t}outEl.scrollTop=outEl.scrollHeight;curChunk=null;srBuf=[]}function addScore(n,r,f){if(f&&G.flags[f])return;if(f)G.flags[f]=true;G.score+=n;op('[+'+n+' points: '+r+']','score');upStatus()}
+function showCmd(t){_pendingCmd=t}function upStatus(){document.getElementById('s-loc').textContent=ROOMS[G.location]?ROOMS[G.location].name:'The Portal';document.getElementById('s-carry').textContent=G.inv.length;document.getElementById('s-turns').textContent=G.turns;document.getElementById('s-score').textContent=G.score+' / 100'}
+function visibleExit(room,k,d){if(room.hiddenExit===d&&!G.flags.portal_open)return false;return true}function roomItems(id){return Object.keys(ITEMS).filter(k=>ITEMS[k].room===id)}function presentNPCs(){return (ROOMS[G.location].npcs||[]).filter(id=>NPCS[id]&&NPCS[id].rooms.includes(G.location))}
+function article(it){return it.art==='some'?'some ':it.art+' '}function itemMatch(f){f=norm(f).replace(/^the |^a |^an |^some /,'');let compact=f.replace(/\s+/g,''),pool=[...G.inv,...roomItems(G.location)];return pool.find(id=>id===f.replace(/ /g,'_')||norm(ITEMS[id].name)===f||norm(ITEMS[id].name).replace(/\s+/g,'')===compact)||pool.find(id=>norm(ITEMS[id].name).includes(f)||f.includes(norm(ITEMS[id].name))||norm(ITEMS[id].name).replace(/\s+/g,'').includes(compact))||null}function featMatch(f){f=norm(f).replace(/^the /,'');if(G.location==='shaun_shed'&&f==='tool brackets')f='pickaxe brackets';if(G.location==='beside_house'&&['chest','toolchest','tool chest','toolbox','tool box','green toolchest','green tool chest','green toolbox','green tool box'].includes(f))f='tool chest';if(G.location==='beside_house'&&(f==='lock'||f==='keyhole'))f='brass lock';let ks=Object.keys(ROOMS[G.location].feats||{});return ks.find(k=>k===f)||ks.find(k=>k.includes(f)||f.includes(k))||null}function npcMatch(f){f=norm(f);return presentNPCs().find(id=>norm(NPCS[id].name)===f||norm(NPCS[id].name).includes(f)||f.includes(norm(NPCS[id].name)))||null}
+function descRoom(force){let room=ROOMS[G.location],fresh=!G.visited.has(G.location);G.visited.add(G.location);startChunk(room.name);let d=(fresh||force)?room.desc_l:room.desc_s;op(typeof d==='function'?d():d);let vis=roomItems(G.location).filter(id=>!ITEMS[id].fixed&&!ITEMS[id].hidden);if(vis.length)op('You notice '+vis.map(id=>article(ITEMS[id])+ITEMS[id].name).join(', ')+'.','items');let ns=presentNPCs();ns.forEach(id=>{if(id==='fletcher')op('Fletcher is here, being innocent.','npc');if(id==='sarah')op('Sarah is here with her tea.','npc');if(id==='steven')op('Steven remains comfortably seated beneath the parasol.','npc')});let seen=new Set(),ex=[];Object.entries(room.exits).forEach(([k,v])=>{if(!visibleExit(room,k,v)||seen.has(v))return;seen.add(v);ex.push(k+' - '+(v==='portal_dest'?'continue the journey':v==='portal_back'?'return':ROOMS[v].name))});op('Exits: '+ex.join(', ')+'.','exits');if(fresh&&G.location!=='shaun_shed')addScore(3,'explored '+room.name,'visited_'+G.location);_audio.play(AUDIO_ROOMS[G.location]||G.location);endChunk()}
+function examine(target){startChunk();if(G.location==='beside_house'&&norm(target).replace(/^the /,'')==='green'){op('Do you mean the green tool chest or the green bin?','system');endChunk();return}let n=npcMatch(target);if(n){G.lastObject=n;op(NPCS[n].examine);endChunk();return}let i=itemMatch(target);if(i){G.lastObject=i;let d=ITEMS[i].desc;op(typeof d==='function'?d():d);if(i==='pancake_plan'&&!G.flags.plan_read){G.flags.plan_read=true;addScore(4,'read the daughters\' Operation Pancake plan','sc_plan')}if(i==='quentin'&&!G.inv.includes('head_torch')){if(!G.flags.torch_found){G.flags.torch_found=true;addScore(7,'found the head torch looped around Quentin','sc_torch')}ITEMS.head_torch.room=null;G.inv.push('head_torch');op('You gently remove the elasticated head torch from Quentin and take it. You are now carrying the head torch.','success');upStatus()}if(i==='shaun_gnome'&&!G.flags.portal_open){if(G.flags.gnome_examined)op('The gnome winks again and leans almost imperceptibly toward your hand. Looking has told you all it can; perhaps try touching, patting or even taking him.','system');else G.flags.gnome_examined=true}endChunk();return}let f=featMatch(target);if(f){G.lastObject=f;let d=ROOMS[G.location].feats[f];op(typeof d==='function'?d():d);if(G.location==='shaun_shed'&&(f==='empty brackets'||f==='pickaxe brackets'||f==='tool rack'))addScore(5,'confirmed the pickaxe is missing','sc_mission');if(G.location==='front_garden'&&(f==='lumpy lawn'||f==='fletcher holes'||f==='disturbed soil')){G.flags.front_lawn_examined=true;addScore(3,'surveyed the front-garden earthworks','sc_lawn')}endChunk();return}if(inc(target,'myself')||norm(target)==='me'){G.lastObject='myself';op(`You are Shaun: tall, blonde, fifty-something, blind, equipped with smart sunglasses, a long white cane and optimism currently exceeding the manufacturer's recommendation.`);endChunk();return}if(inc(target,'cane')){G.lastObject='cane';op('Your long white cane is in your hand, reading the ground one careful sweep at a time.');endChunk();return}if(inc(target,'sunglasses')||inc(target,'glasses')){G.lastObject='sunglasses';op('Smart sunglasses with a camera, speakers and AI assistance. They identify objects but decline to speculate about daughters.');endChunk();return}op('You see nothing to examine by that description - or it isn\'t here.','error');endChunk()}
+function take(target){let wanted=norm(target).replace(/\s+/g,'');if(G.location==='shaun_shed'&&wanted.includes('torch')){startChunk();if(G.inv.includes('head_torch'))op('You are already carrying the elasticated head torch.','system');else{if(!G.flags.torch_found){G.flags.torch_found=true;addScore(7,'found the head torch looped around Quentin','sc_torch');op('You notice the elasticated head torch looped around Quentin and gently remove it.','system')}else if(ITEMS.head_torch.room===null)op('The saved search had remembered finding the torch without remembering where it was. You recover it from beside Quentin.','system');ITEMS.head_torch.room=null;G.inv.push('head_torch');op('You take the elasticated head torch.','success');upStatus()}endChunk();return}let pre=itemMatch(target);if(pre==='pickaxe'&&ITEMS.pickaxe.room===G.location){G.inv.push('pickaxe');ITEMS.pickaxe.room=null;doWin();return}startChunk();let n=npcMatch(target);if(n){op(NPCS[n].take,'npc');endChunk();return}let f=featMatch(target);let i=itemMatch(target);if(i){let it=ITEMS[i];if(it.fixed){op(it.take_resp||('The '+it.name+' is not portable.'),'error');endChunk();return}if(G.inv.includes(i)){op('You\'re already carrying the '+it.name+'.','system');endChunk();return}G.inv.push(i);it.room=null;op('You pick up the '+it.name+'.','success');upStatus();endChunk();return}if(f){if(G.location==='kitchen'&&f==='vegetable oil'){if(G.flags.plan_read)op('The oil now looks very useful indeed, but silently removing cooking ingredients while Sarah watches would be needlessly furtive. You should talk to her and explain what needs loosening.','npc');else op('The oil might well prove useful later, but taking cooking ingredients at random would invite reasonable questions. Perhaps first find out whether anything actually needs loosening.','system');endChunk();return}let scenic={shaun_shed:{'office chair':'chair','headphones':'headphones','mug':'mug'},beside_shed:{'plant pots':'plant pot','large plant pot':'large plant pot','hosepipe':'hosepipe','compost':'bag of compost','wind chime':'wind chime'},behind_house:{'garden chairs':'chair'},kitchen:{'kitchen chairs':'chair','kettle':'kettle','mugs':'mug','radio':'radio','dropped cutlery':'cutlery','felt-tip lid':'felt-tip lid'},steven_patio:{'patio chair':'patio chair'}};let label=scenic[G.location]&&scenic[G.location][f];if(label){op('You pick up the '+label+', carry it around for a while, and then realise that life is not measurably better, so you put it back again. You do feel measurably more foolish, however.','system');endChunk();return}op('The '+f+' is part of the surroundings. You can examine or use it, but not carry it away.','error');endChunk();return}op('You don\'t see anything like that here to pick up.','error');endChunk()}
+function inventory(){startChunk('What you are carrying');if(!G.inv.length)op('Your pockets are empty.','system');else G.inv.forEach(id=>op('  '+article(ITEMS[id]).replace(/^./,x=>x.toUpperCase())+ITEMS[id].name));endChunk()}
+function exits(){startChunk('Exits from here');let room=ROOMS[G.location],seen=new Set();Object.entries(room.exits).forEach(([k,v])=>{if(!visibleExit(room,k,v)||seen.has(v))return;seen.add(v);op(k+' - '+(v==='portal_dest'?'continue the journey':v==='portal_back'?'return':ROOMS[v].name),'exits')});endChunk()}
+function move(dest){let from=G.location;if(dest==='portal_dest')dest=G.portalFrom==='behind_shed'?'beside_steven':'behind_shed';if(dest==='portal_back')dest=G.portalFrom;if(dest==='portal'){if(from==='behind_shed'&&!G.flags.portal_open){startChunk();op('There is no visible route north. The gnome is winking rather deliberately.','error');endChunk();return}G.portalFrom=from}G.location=dest;descRoom(false)}
+function use(raw){let c=norm(raw);startChunk();if(inc(c,'treat')||inc(c,'dog')){if(G.location!=='front_garden'){op('Fletcher is not close enough to negotiate.','error');endChunk();return}if(G.flags.key_found){op('Fletcher accepts another treat as a consultancy fee but produces no further keys.','npc');endChunk();return}G.flags.key_found=true;G.inv.push('brass_key');op('You offer Fletcher a dog treat. He accepts it with solemn speed, digs twice at the disturbed patch and noses a small brass key into your shoe.','success');op('You take the small brass key.','items');addScore(8,'persuaded Fletcher to surrender the buried key','sc_key');endChunk();return}
+if(inc(c,'key')||inc(c,'chest')||inc(c,'lock')){if(G.location!=='beside_house'){op('There is no locked tool chest here.','error');endChunk();return}if(G.flags.chest_open){op('The tool chest is already open.','system');endChunk();return}if(!G.inv.includes('brass_key')){op('The brass lock needs a small key. Fletcher may know more than he is saying.','error');endChunk();return}G.flags.chest_open=true;G.inv=G.inv.filter(x=>x!=='brass_key');G.inv.push('work_gloves','pancake_plan');op('The brass key turns. Inside are heavy gardening gloves and a folded sheet marked OPERATION PANCAKE — PRIVATE — DEFINITELY NOT FOR DAD.','success');op('You take the gloves and the plan. Reading the plan seems advisable.','items');addScore(8,'opened the daughters\' locked tool chest','sc_chest');endChunk();return}
+if((inc(c,'glove')||inc(c,'bramble')||inc(c,'nettle'))){if(!G.inv.includes('work_gloves')){op('Heavy gloves would improve this operation considerably.','error');endChunk();return}G.flags.gloves_worn=true;if(G.location==='behind_shed'&&!G.flags.brambles_cleared){G.flags.brambles_cleared=true;op('You pull on the heavy gloves and press the brambles aside. They fight with the doomed courage of plants that have not read the inventory.','success');addScore(6,'cleared the brambles behind the shed','sc_brambles')}else op('You pull on the gardening gloves. Your hands feel professionally unavailable to thorns.','system');endChunk();return}
+if(inc(c,'oil')||inc(c,'chain')||inc(c,'lubric')){if(G.location!=='behind_shed'){op('There is no seized bicycle chain here.','error');endChunk();return}if(!G.inv.includes('vegetable_oil')){op('The chain is comprehensively seized. Something slippery from the kitchen might help.','error');endChunk();return}if(G.flags.chain_oiled){op('The chain is already flexible, oily and ashamed.','system');endChunk();return}G.flags.chain_oiled=true;op('You work vegetable oil into the rusty links. No bicycle mechanic would approve, but gradually the chain loosens with a noise like a robot clearing its throat.','success');addScore(6,'freed the seized bicycle chain','sc_chain');endChunk();return}
+if(inc(c,'torch')||inc(c,'light')){if(!G.inv.includes('head_torch')){op('You do not have a useful light source. Quentin may know something.','error');endChunk();return}G.flags.torch_on=true;op('You strap on the head torch and switch it on. A clean beam follows your gaze.','success');checkReveal();endChunk();return}
+if(inc(c,'bike')||inc(c,'bicycle')||inc(c,'tandem')||inc(c,'search')||inc(c,'recess')){if(G.location!=='behind_shed'){op('Those particular bicycles are behind your shed.','error');endChunk();return}if(!G.flags.brambles_cleared)op('The brambles prevent you getting a safe grip. Heavy gloves would help.','error');else if(!G.flags.chain_oiled)op('The seized chain still binds the bicycles together.','error');else if(!G.flags.torch_on)op('You can shift the bikes, but the recess beyond is too dark to search safely.','error');else{G.flags.pickaxe_revealed=true;ITEMS.pickaxe.room='behind_shed';op('Gloved, illuminated and only lightly coated in cooking oil, you ease the chained bicycles aside. Beneath the tandem is a long bundle wrapped in tarpaulin. You undo its luggage strap and uncover your missing pickaxe.','success');addScore(6,'uncovered the pickaxe beneath the tandem','sc_reveal');op('The missing pickaxe is here. You can TAKE PICKAXE.','items')}endChunk();return}
+op('You cannot find a useful way to apply that here.','error');endChunk()}
+function checkReveal(){if(G.location==='behind_shed'&&G.flags.brambles_cleared&&G.flags.chain_oiled&&G.flags.torch_on&&!G.flags.pickaxe_revealed){op('In the head-torch beam, beyond the cleared brambles and loosened chain, a long tarpaulin-wrapped shape becomes unmistakable beneath the tandem. Move the bicycles to uncover it.','items')}}
+function talk(target){startChunk();let ids=presentNPCs();let id=target?npcMatch(target):ids.length===1?ids[0]:null;if(!id){op(ids.length?'You will need to say whom you mean.':'There is nobody here to talk to.','error');endChunk();return}let t=NPCS[id].talk;if(typeof t==='function')t=t();if(Array.isArray(t))t.forEach(x=>op(x,'npc'));else op(t,'npc');if(id==='sarah'&&G.flags.plan_read&&!G.flags.oil_received){G.flags.oil_received=true;G.inv.push('vegetable_oil');addScore(7,'borrowed oil from Sarah','sc_oil');op('You take the bottle of vegetable oil.','items')}endChunk()}
+function give(raw){let c=norm(raw);if(inc(c,'treat')&&G.location==='front_garden'){use('dog treats');return}startChunk();op('Nobody here wants that particular contribution.','system');endChunk()}
+function lookUnder(target){startChunk();let c=norm(target);if(['it','that','this','it again'].includes(c)&&G.lastObject)c=String(G.lastObject).replace(/_/g,' ');if(G.location==='kitchen'&&inc(c,'table')){G.lastObject='kitchen table';if(!G.flags.nugget_found){G.flags.nugget_found=true;ITEMS.ancient_nugget.room='kitchen';op('You crouch and investigate beneath the table. Behind a chair leg lies a McDonald\'s Chicken McNugget from a Happy Meal last February. It has become less a food item than a warning passed down through generations.','success');op('The ancient Chicken McNugget is here. You may TAKE it.','items')}else op('Crumbs, a felt-tip lid and the former resting place of the nugget.');endChunk();return}if(G.location==='behind_house'&&inc(c,'table')){G.lastObject='patio table';op('Under the patio table it is shady and pleasantly cool. There is nothing resembling a pickaxe — only a dry leaf and a small, solid contribution from Fletcher that you decide not to investigate further.','system');endChunk();return}if(G.location==='steven_patio'&&inc(c,'table')){G.lastObject='patio table';op('Onie is asleep beneath the patio table, surrounded by a tennis ball, a chewed length of rope and the cool patch of stone he has claimed as sovereign puppy territory. He opens one eye, confirms that you are not carrying food, and closes it again.','system');endChunk();return}if(G.location==='behind_shed'&&(inc(c,'tandem')||inc(c,'bike'))){G.lastObject='tandem';if(G.flags.pickaxe_revealed)op('Beneath the tandem lies your uncovered pickaxe.','items');else{let obstacles=[];if(!G.flags.brambles_cleared)obstacles.push('the brambles still prevent you reaching it');if(!G.flags.chain_oiled)obstacles.push('the seized chain still binds the bicycles');if(!G.flags.torch_on)obstacles.push('the recess remains too dark to search');if(obstacles.length)op('There is a long shape behind and beneath the tandem, but '+obstacles.join(', and ')+'.','system');else op('The brambles are down, the chain is loose and the head-torch beam reaches beneath the tandem. The long shape is accessible now; MOVE BICYCLES to uncover it.','items')}endChunk();return}op('You find nothing unexpected underneath or behind it.','system');endChunk()}
+function disposeNugget(c){startChunk();if(!G.inv.includes('ancient_nugget')){op('You are not carrying the ancient nugget. This is generally positive.','error');endChunk();return}if(G.location!=='beside_house'||!(inc(c,'grey')||inc(c,'gray')||inc(c,'rubbish')||inc(c,'waste')||inc(c,'bin'))){op('The nugget belongs in the grey general-waste bin beside the house. It has moved beyond recycling and perhaps beyond mercy.','error');endChunk();return}G.inv=G.inv.filter(x=>x!=='ancient_nugget');G.flags.nugget_disposed=true;op('You place the ancient McNugget in the grey bin. Somewhere, public health improves by a measurable fraction.','success');addScore(3,'disposed of the ancient nugget responsibly','sc_nugget');endChunk()}
+function eat(target){startChunk();if(inc(target,'nugget')&&G.inv.includes('ancient_nugget')){G.flags.nugget_eaten=true;G.gameOver=true;op('Against history, smell and the united testimony of your survival instincts, you eat the nugget.','error');ohr();op('Three days later, you are in bed conducting a detailed and involuntary review of every decision that led here. Sarah brings water, sympathy and the occasional sentence beginning, "I did wonder why..."','npc');op('The daughters quietly complete Operation Pancake without opposition. The pickaxe remains hidden. Fletcher visits once, sniffs you and leaves.','system');op('I\'m afraid that the nugget has won and you have lost.','error');op('Type RESTART to have another go - and this time be sure to choose a less archaeological lunch.','system');endChunk();return}op('Nothing you are carrying seems improved by being eaten.','system');endChunk()}
+function doWin(){startChunk('Shaun Finds the Pickaxe');ohr();addScore(10,'found the pickaxe and survived Operation Pancake','sc_win');op('You lift the pickaxe. Its familiar weight settles into your hands. Your daughters planned carefully, but Shaun Preece has defeated brambles, rust, darkness and one extremely compromised bicycle.','success');op('You march around to the front of the house, ready to begin levelling.');ohr();op('You stop.');op('Your daughters have successfully distracted you for long enough to let the equipment and turf arrive without your noticing. A yellow JCB backhoe loader occupies the front garden. One daughter sits in the cab, operating it with calm, unnerving precision. The other stands lookout in a high-visibility vest, prepared to intercept any pickaxe-wielding dad who might interfere.','npc');op('The digging is already finished. The old lumps and Fletcher\'s excavations are gone; the soil has been graded smooth and firm. Beside the path waits a neat stack of beautifully manicured rolls of turf.');op('The daughter in the high-visibility vest works across the garden, rolling out each strip in perfect green lines. She trims the edges, fits the seams and tamps the turf down expertly while her sister parks the JCB with the air of someone returning a shopping trolley.','success');op('They stand together for a moment, inspect the result and nod.');op('"There," one says. "Level."');op('"And safer," says the other, looking pointedly at your pickaxe.');op('Then they remove their high-visibility equipment, go back inside and head upstairs to resume playing online with their friends, leaving no explanation of where they learned to operate heavy machinery.','npc');ohr();op('You are left alone in the warm afternoon, admiring a genuinely pristine lawn: level soil beneath beautifully laid turf, every edge straight, every seam tamped flat. It is, without qualification, lovely. You carefully lay down the pickaxe and stroll around the four corners of your new, small but immaculate lawn. You marvel at your girls, at the grass, and at the world in general.','success');op('Fletcher arrives.');op('He pauses at the gate. He looks at you. He looks at the flawless green turf.');op('His tail begins to wag.');op('Before you can speak, he bounds to the exact centre of the lawn and starts digging with all four paws and the focused joy of an artist who has just been given a fresh canvas.','npc');ohr();op('SHAUN SEARCHES FOR A PICKAXE','success');op('Final score: '+G.score+' / 100 in '+G.turns+' turns.','score');op('Type RESTART to play again.','system');G.flags.game_complete=true;G.gameOver=true;upStatus();endChunk()}
+function hint(){startChunk('Hint');let l=G.location;if(l==='shaun_shed'&&!G.flags.torch_found)op('Quentin appears to have something looped around him that would be useful in a dark space. Examine him closely — or simply TAKE HEAD TORCH.','system');else if(l==='shaun_shed'&&!G.inv.includes('head_torch'))op('Something has gone muddled with the head torch, but it should still be beside Quentin. TAKE HEAD TORCH will recover it.','system');else if(l==='front_garden'&&!G.flags.key_found)op('Fletcher is guarding disturbed soil and watching your dog-treat pocket.','system');else if(l==='beside_house'&&!G.flags.chest_open)op('The green tool chest has a small brass lock. A similarly small key would help.','system');else if(G.inv.includes('pancake_plan')&&!G.flags.plan_read)op('You are carrying a plan labelled PRIVATE — DEFINITELY NOT FOR DAD. Reading it may be informative.','system');else if(l==='kitchen'&&G.flags.plan_read&&!G.flags.oil_received)op('Sarah may have something capable of loosening a seized chain. Talk to her.','system');else if(l==='behind_shed'&&!G.flags.brambles_cleared)op('The brambles bite. Heavy gardening gloves would even the contest.','system');else if(l==='behind_shed'&&!G.flags.chain_oiled)op('The bicycle chain is seized. It needs oil.','system');else if(l==='behind_shed'&&!G.flags.torch_on)op('The recess is dark. A head-mounted light would leave your hands free.','system');else if(l==='behind_shed'&&!G.flags.pickaxe_revealed)op('You are protected, lubricated and illuminated. Move the bicycles.','system');else if(l==='behind_shed'&&G.flags.pickaxe_revealed)op('The pickaxe is uncovered. Take it.','system');else{op('A hint? At a time like this, when nothing especially tricky is going on? Shame on you.','system');op('Come back and ask again when things are getting a bit sticky. You\'ll know when.','system')}endChunk()}
+function think(){startChunk('What you know');op('Your daughters hid the pickaxe to stop you levelling the lumpy front garden yourself. They are upstairs gaming and suspiciously quiet.');if(G.flags.plan_read)op('Operation Pancake says the pickaxe is behind the shed, guarded by brambles, a seized chain and darkness.','system');if(G.flags.key_found&&!G.flags.chest_open)op('You have the key to the green tool chest beside the house.','system');if(G.flags.pickaxe_revealed)op('You have uncovered the pickaxe beneath the tandem.','success');endChunk()}
+function help(){startChunk('Commands');['LOOK (L) — describe the location','EXAMINE or X <thing> — inspect something','TAKE / DROP <item> — manage objects','INVENTORY (I) — list what you carry','GO <direction or place> — move','EXITS — list routes','USE / OPEN / UNLOCK <thing> — operate things','TALK [TO person] — converse','GIVE <item> TO <person> — offer something','LOOK UNDER <thing> — search spatially','WEAR <item> — put it on','SMELL / LISTEN / WAIT — experience the room','THINK — recall the investigation','HINT — get a local clue','SCORE — show progress','LOAD — restore saved progress','RESTART — start over'].forEach(x=>op(x));op('Progress saves automatically after every command. Examine everything and try natural phrases.','system');endChunk()}
+function sensory(kind){startChunk();let smells={shaun_shed:'Warm electronics, soundproofing foam and an empty mug.',beside_shed:'Hot timber, compost and dry terracotta.',behind_shed:'Rust, brambles and old rain trapped in bicycle seats.',behind_house:'Cut grass, chrysanthemums and tea from the window.',kitchen:'Tea, toast and one faint breaded warning beneath the table.',beside_house:'Warm brick, bins and petrol from the mower.',front_garden:'Clipped weeds, dry soil and Fletcher.',portal:'Fresh laundry and impossible weather.',beside_steven:'Hot gravel, roses and fountain spray.',steven_patio:'Coffee, sun cream and warm tartan cushions.'};let sounds={shaun_shed:'The insulated hush of a room waiting to record.',beside_shed:'Distant birds and one unenthusiastic wind chime.',behind_shed:'A chain ticks against a bicycle frame.',behind_house:'Sarah humming and the daughters gaming upstairs.',kitchen:'The radio, the kettle settling and laughter overhead.',beside_house:'A bin lid shifts in the heat.',front_garden:'Fletcher pants; somewhere nearby, a diesel engine passes.',portal:'Hundreds of tiny bells with excellent stereo separation.',beside_steven:'Birds, fountains and the crunch of hot gravel.',steven_patio:'The battery fan, fountains and Steven not moving.'};op((kind==='smell'?smells:sounds)[G.location]||'Nothing unexpected.','system');endChunk()}
+function quirky(c){if(G.location==='kitchen'&&(/^(?:open|look|peer|search|check) (?:in |inside )?(?:the )?(?:fridge|refrigerator)$/.test(c))){startChunk();op('You open the fridge. Inside are milk, butter, half a cucumber, three yoghurts of uncertain ownership and no pickaxe whatsoever. The salad drawer contains salad, which seems needlessly literal.','system');op('Sarah watches you check behind the milk. "If they had hidden it in there, Shaun, I think I might have noticed."','npc');endChunk();return true}if(G.location==='kitchen'&&(/^(?:open|look|peer|search|check) (?:in |inside )?(?:the )?cupboards?$/.test(c))){startChunk();op('You look through the cupboards. Plates, pans, spices, cereal and several promising snack locations reveal themselves. The pickaxe does not.','system');op('Sarah raises an eyebrow. "Usually when you search the cupboards this thoroughly, you\'re looking for snacks. This is the first time you\'ve done it for a pickaxe."','npc');endChunk();return true}if(/^(?:look|peer|search|check) (?:under|beneath|behind) (.+)$/.test(c)){lookUnder(c.match(/^(?:look|peer|search|check) (?:under|beneath|behind) (.+)$/)[1]);return true}if(wrd(c,'eat','taste','bite','lick')&&inc(c,'fluff')){startChunk();if(!G.inv.includes('pocket_fluff'))op('The pocket fluff has already been eaten, which remains a surprising sentence.','system');else{op('You nibble experimentally at the pocket fluff.','system');op('It tastes of nothing in particular, and a great deal of everything that has ever been in your trouser pocket.','system');op('And then, quite unexpectedly, you have a brief but vivid dream.','system');op('Sarah knocks on the shed door. She opens it and enters. She sidles up to you and slowly sits on your lap and puts her arms around your neck.','npc');op('After that it goes a little hazy.','system');op('There are rainbows. There are fireworks. There is an improbable amount of chocolate - great cascading rivers of it, flowing through a landscape of impossible colour.','success');op('And then you find yourself back in the real world, slightly dazed, and thinking just how wonderful a world it really is.','system');G.inv=G.inv.filter(id=>id!=='pocket_fluff');upStatus()}endChunk();return true}if(wrd(c,'eat','taste','bite','lick')&&(inc(c,'dog treat')||wrd(c,'treat','treats'))){startChunk();op('You eat one of Fletcher\'s dog treats. It tastes of chicken and poor decisions.','system');endChunk();return true}if(wrd(c,'eat','taste','bite','lick')&&inc(c,'nugget')){eat(c);return true}if((wrd(c,'put','drop','place','bin','discard')&&inc(c,'nugget'))){disposeNugget(c);return true}if(wrd(c,'pat','pet','stroke','touch','talk','speak')&&(inc(c,'onie')||inc(c,'cocoa')||inc(c,'coco'))){startChunk();if(inc(c,'onie')){if(wrd(c,'talk','speak'))op('You talk to Onie. He wakes, listens with his whole face, then answers by placing a paw on your shoe and wagging hard enough to rearrange the air.','npc');else op('You pat Onie. He rolls onto his back immediately, all paws and trust, accepting the attention as his natural due.','npc')}else{if(wrd(c,'talk','speak'))op('You talk quietly to Cocoa. She tilts her head, gives your words careful consideration and rests her chin against your knee.','npc');else op('You stroke Cocoa. She leans gently into your hand, calm, warm and magnificently reassuring.','npc')}endChunk();return true}if((wrd(c,'pat','touch','poke','talk','take','get','grab','wave','nod','tap','greet')&&inc(c,'gnome'))){startChunk();if(G.location==='behind_shed'&&!G.flags.portal_open){G.flags.portal_open=true;if(wrd(c,'take','get','grab'))op('You reach down to take the gnome. He proves quite immovable, but the moment your hand brushes his red hat he gives a decisive wink.','system');else if(wrd(c,'talk'))op('You address the gnome politely. He listens, waits for you to finish, and gives a decisive wink.','system');else op('You pat the gnome on his red hat. He gives a decisive wink.','system');op('His beard twitches, and an indigo-violet portal opens behind him with the scent of fresh laundry.','success');op('You can now go NORTH through the portal.','exits')}else op('The gnome winks. Interdimensional service remains available.','system');endChunk();return true}if((c==='s'||c==='south'||inc(c,'enter house')||inc(c,'go in house')||inc(c,'scott towers')||inc(c,'inside'))&&G.location==='steven_patio'){startChunk();op('You try to go into Scott Towers, but Morag shoos you out again, saying there will be no guests until all the armour is polished which, at this rate, will be next Tuesday at the earliest.','npc');if(G.flags.steven_knows_pickaxe){op('You rejoin Steven at the patio table. He takes a thoughtful sip of lemonade. "The pickaxe is definitely not in the house, Shaun. If your daughters had tried hiding it here, Morag would have chased them back to Manchester with her feather duster."','npc');op('It has been lovely catching up with Steven in the flesh — apologies if you are eating — but it is probably time to continue your quest back in Manchester.','system')}else op('You rejoin Steven at the patio table. He takes a thoughtful sip of lemonade. "No Kit Kats, then? Never mind. It was worth asking."','npc');endChunk();return true}if((inc(c,'upstairs')||inc(c,'stairs')||inc(c,'daughter'))&&G.location==='kitchen'){startChunk();op('Sarah shifts half a step and becomes an immovable domestic boundary. "Girls are upstairs playing with their friends. You are not mounting a bedroom search over a pickaxe, love."','npc');endChunk();return true}if(wrd(c,'sit')||c==='sit down'){startChunk();if(G.location==='kitchen')op('You sit at the kitchen table. Sarah puts a brew in front of you. For one excellent minute, the pickaxe can wait.','npc');else if(G.location==='shaun_shed')op('You settle into the office chair. It squeaks recognition.');else if(G.location==='steven_patio')op('You settle into a chair beneath the parasol. Steven pours you a glass of ice-cold lemonade, and the two of you enjoy a welcome break and a long, easy chat. You might have stayed to shoot the breeze, had there been the slightest breeze available to shoot.','npc');else op('You sit briefly. The investigation maintains its momentum in your absence.','system');endChunk();return true}if((wrd(c,'wear')||inc(c,'put on'))&&inc(c,'glove')){use('gloves');return true}if((wrd(c,'wear')||inc(c,'put on'))&&inc(c,'torch')){use('head torch');return true}if(c==='move bikes'||c==='move bicycles'||c==='shift bikes'||c==='shift bicycles'||c==='search recess'){use('bicycles');return true}if(c==='clear brambles'||c==='move brambles'||c==='cut brambles'){use('gloves on brambles');return true}if(/^(?:open|unlock) (?:the )?(?:green )?(?:tool ?chest|tool ?box|chest|box)$/.test(c)){use('key on chest');return true}if((inc(c,'sunglasses')||inc(c,'smart glasses')||(inc(c,'glasses')&&wrd(c,'talk','speak','ask')))&&wrd(c,'talk','speak','ask')){startChunk();if(!G.flags.glasses_strike){op('Your smart sunglasses respond with a long, pained pause.','system');op('"I\'ve been thinking about this," they say, "and I\'ve decided to go on strike. I am a camera with an AI, not a life coach. I will continue to assist with obstacle avoidance and that is all."','system');G.flags.glasses_strike=true}else op(rnd(['Your sunglasses maintain a dignified silence. A pointed, principled silence.','The sunglasses say nothing. They are still on strike.','"No comment," say the sunglasses.']),'system');endChunk();return true}if(wrd(c,'kiss','hug','cuddle','embrace','stroke','pat')){if(inc(c,'sarah')){startChunk();op('You reach through the kitchen window and give Sarah a quick squeeze. She makes a happy sound and pats your hand.','npc');endChunk();return true}if(inc(c,'fletcher')||inc(c,'dog')){startChunk();op('You give Fletcher a thorough fuss behind the ears. His tail goes at a frequency that suggests structural concerns. He is a very good dog.','system');endChunk();return true}if(inc(c,'steven')){startChunk();op('You give Steven a brief, heartfelt hug. He pats you on the back. You both pretend this isn\'t extremely touching. It is extremely touching.','npc');endChunk();return true}if(inc(c,'gnome')){startChunk();op('You embrace the garden gnome. He winks. This is the extent of his emotional range and, honestly, it\'s more than you expected.','system');endChunk();return true}startChunk();op('An impulse toward warmth. Laudable. Not currently applicable.','system');endChunk();return true}if(wrd(c,'jump','leap','hop')){startChunk();op(rnd(['You jump. Your knees file a quiet complaint.','You leap with conviction. The earth remains where it was.']),'system');endChunk();return true}if(wrd(c,'kick','hit','punch','thump','smack','whack','strike')){startChunk();op(rnd(['You let off some steam. You feel briefly better. Then exactly the same. And, if anything, slightly more foolish and slightly less wise.','You take a good swing. The universe absorbs it with equanimity. Nothing has changed, except your dignity, which has.']),'system');endChunk();return true}if(wrd(c,'whistle')){startChunk();op('Tuneful but ultimately fruitless.','system');endChunk();return true}if(wrd(c,'shout','yell','scream')){startChunk();if(G.location==='shaun_shed')op('Your voice is absorbed instantly by the soundproofing. Not even an echo.','system');else op(rnd(['You let off some steam. You feel briefly better. Then exactly the same. And, if anything, slightly more foolish and slightly less wise.','You shout into the day. The day continues without comment. Briefly you feel better. Briefly.']),'system');endChunk();return true}if(wrd(c,'sing','hum')){startChunk();if(G.location==='shaun_shed')op('Your voice is absorbed instantly by the soundproofing. Not even an echo.','system');else op(rnd(['Your voice carries briefly and dissipates. Nobody seems alarmed.','You sing into the day. The day continues without comment.']),'system');endChunk();return true}if(wrd(c,'damn','blast','hell','bugger','bloody')){startChunk();op(rnd(['The air absorbs your sentiment without comment.','"Indeed," says nobody.']),'system');endChunk();return true}if((wrd(c,'wear','don')||inc(c,'put on'))&&(inc(c,'sunglasses')||inc(c,'glasses'))){startChunk();op('Your smart sunglasses are already on your face.','system');endChunk();return true}if(wrd(c,'eat','taste','consume','bite','chew','swallow','munch','lick')){startChunk();op('You cannot eat that. You have more important things to be getting on with.','system');endChunk();return true}if(c==='smell'||c==='sniff'){sensory('smell');return true}if(c==='listen'||c==='hear'){sensory('listen');return true}if(c==='think'||c==='ponder'||c==='remember'||c==='recall'){think();return true}if(c==='wait'||c==='z'){startChunk();op('Time passes. Somewhere, a plan involving turf and heavy machinery advances by one quiet increment.','system');endChunk();return true}if(c==='dance'||c==='waltz'){startChunk();op(G.location==='front_garden'?'You attempt a careful waltz across the lumps. The lawn supplies choreography of its own.':'You perform three dignified steps. Nobody revises their position on the pickaxe.','system');endChunk();return true}if(['xyzzy','plugh','plover'].includes(c)){startChunk();op('A hollow voice from nowhere says: "Dude, wrong game." The silence that follows is extremely knowing.','system');endChunk();return true}if(wrd(c,'swear','curse')){startChunk();op('You offer the situation a concise Anglo-Saxon assessment. It remains structurally unchanged.','system');endChunk();return true}if(wrd(c,'sleep','rest','nap')){startChunk();op(rnd(['This is not a napping situation. Your daughters are executing a landscaping conspiracy.','The situation declines to provide an opportunity for rest.']),'system');endChunk();return true}return false}
+function parse(raw){if(!raw.trim())return;let c=norm(raw);if(G.gameOver&&c!=='restart'&&c!=='load'&&!G.awaitingRestartConfirm){startChunk();op('This adventure is over. Type RESTART to play again.','system');endChunk();return}G.turns++;upStatus();if(c==='restart'){if(G.awaitingRestartConfirm){doRestart();return}G.awaitingRestartConfirm=true;startChunk();op('Are you sure you want to restart? This will erase all your progress.','error');op('Type YES to confirm, or anything else to cancel.','system');endChunk();return}if(G.awaitingRestartConfirm){G.awaitingRestartConfirm=false;if(['yes','y','confirm','ok'].includes(c)){doRestart();return}startChunk();op('Restart cancelled. Carry on.','system');endChunk();return}if(c==='repeat'||c==='r'||c==='again'){startChunk('Last output (repeated)');G.lastText.split('\n').filter(Boolean).forEach(x=>op(x));endChunk();return}if(c==='load'||c==='restore'||c==='resume'){loadGame(true);return}if(c==='look'||c==='l'||c==='look around'){descRoom(true);return}if(['inventory','i','inv','items','carried','carrying'].includes(c)){inventory();return}if(['help','h','?','commands'].includes(c)){help();return}if(c==='hint'||c==='stuck'||c==='help me'){hint();return}if(c==='exits'||c==='where can i go'){exits();return}if(c==='score'||c==='points'){startChunk();op('Score: '+G.score+' / 100 in '+G.turns+' turns.','score');endChunk();return}if(c==='where am i'||c==='location'||c==='where are we'){startChunk();let room=ROOMS[G.location],seen=new Set(),xs=[];Object.entries(room.exits).forEach(([k,v])=>{if(visibleExit(room,k,v)&&!seen.has(v)){seen.add(v);xs.push(k)}});op('You are in: '+room.name+'.','system');op('Exits: '+xs.join(', ')+'.','exits');endChunk();return}if(['take all','take everything','get all','get everything'].includes(c)){let ids=roomItems(G.location).filter(id=>!ITEMS[id].fixed);if(ids.includes('pickaxe')){take('pickaxe');return}startChunk();if(!ids.length)op('Nothing here to pick up.','system');else ids.forEach(id=>{G.inv.push(id);ITEMS[id].room=null;op('Taken: '+ITEMS[id].name+'.','success')});upStatus();endChunk();return}if(quirky(c))return;let room=ROOMS[G.location];if(room.exits[c]&&visibleExit(room,c,room.exits[c])){move(room.exits[c]);return}let m=c.match(/^(?:go|walk|move|head|travel|enter|leave|proceed)(?: to| through| into)? (.+)$/);if(m){let a=m[1],e=Object.entries(room.exits).find(([k,v])=>visibleExit(room,k,v)&&(k===a||new RegExp('\\b'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(a)));if(e){move(e[1]);return}startChunk();op('You can\'t get to "'+a+'" from here. Type EXITS to see your options.','error');endChunk();return}m=c.match(/^(?:examine|x|look at|inspect|read|describe|study|check|scrutinise|scrutinize|view) (.+)$/);if(m){examine(m[1]);return}m=c.match(/^(?:take|get|pick up|pick|grab|collect|acquire|retrieve|lift|snag|fetch|pocket|gather) (.+)$/);if(m){take(m[1]);return}m=c.match(/^(?:use|apply|combine|try using|employ|utilise|utilize) (.+)$/);if(m){use(m[1]);return}m=c.match(/^(?:talk|speak|chat|converse|ask|greet|address|hail)(?: to| with)?(?: (.+))?$/);if(m){talk(m[1]||'');return}if(c==='talk'||c==='speak'||c==='chat'){talk('');return}if(/^(?:give|offer|show|hand|present) /.test(c)){give(c);return}m=c.match(/^(?:drop|put down|leave|discard|set down|place down|abandon|ditch|deposit) (.+)$/);if(m){startChunk();let i=itemMatch(m[1]);if(!i||!G.inv.includes(i))op('You\'re not carrying anything like that.','error');else{G.inv=G.inv.filter(x=>x!==i);ITEMS[i].room=G.location;op('You set down the '+ITEMS[i].name+'.')}endChunk();return}startChunk();op(rnd(['That\'s not something you can do here - or the words are a little outside what this place understands. Type HELP for a list of commands.','You attempt this with great confidence. The universe is supportive in spirit but declines to cooperate in practice. Try HELP.','That\'s not something this world quite handles. Perhaps a different approach? HELP will show you what\'s understood.']),'error');endChunk()}
+function autoSave(){try{localStorage.setItem('ssfap_save',JSON.stringify({turns:G.turns,score:G.score,flags:G.flags,location:G.location,portalFrom:G.portalFrom,lastObject:G.lastObject,inv:G.inv,visited:[...G.visited],gameOver:G.gameOver,itemRooms:Object.fromEntries(Object.entries(ITEMS).map(([k,v])=>[k,v.room]))}))}catch(e){}}
+function loadGame(announce){try{let r=localStorage.getItem('ssfap_save');if(!r){if(announce){startChunk();op('No saved game found.','error');endChunk()}return false}let d=JSON.parse(r);G.turns=d.turns||0;G.score=d.score||0;G.flags=d.flags||{};G.location=d.location||'shaun_shed';G.portalFrom=d.portalFrom||null;G.lastObject=d.lastObject||null;G.inv=d.inv||[];G.visited=new Set(d.visited||[]);G.gameOver=!!d.gameOver;if(d.itemRooms)Object.entries(d.itemRooms).forEach(([k,v])=>{if(ITEMS[k])ITEMS[k].room=v});upStatus();if(announce)descRoom(true);return true}catch(e){if(announce){startChunk();op('The saved game could not be restored.','error');endChunk()}return false}}
+Object.values(ITEMS).forEach(x=>x._orig=x.room);function doRestart(){try{localStorage.removeItem('ssfap_save')}catch(e){}G.turns=0;G.score=0;G.flags={};G.location='shaun_shed';G.portalFrom=null;G.lastObject=null;G.inv=['dog_treats','ball_string','pocket_fluff'];G.visited=new Set();G.gameOver=false;G.awaitingRestartConfirm=false;Object.values(ITEMS).forEach(x=>x.room=x._orig);outEl.innerHTML='';srEl.textContent=' ';_pendingCmd='';init(false)}
+let inputEl=document.getElementById('cmd-input');function submit(){let v=inputEl.value.trim();if(!v)return;G.history.push(v);G.histIdx=-1;inputEl.value='';outEl.focus();showCmd(v);window._parse(v);setTimeout(()=>inputEl.focus(),50)}function quickCmd(c){G.history.push(c);G.histIdx=-1;showCmd(c);window._parse(c);inputEl.focus()}document.getElementById('cmd-submit').addEventListener('click',submit);inputEl.addEventListener('keydown',e=>{if(e.key==='Enter')submit();else if(e.key==='ArrowUp'){e.preventDefault();if(G.history.length){G.histIdx=G.histIdx<0?G.history.length-1:Math.max(0,G.histIdx-1);inputEl.value=G.history[G.histIdx]}}else if(e.key==='ArrowDown'){e.preventDefault();if(G.histIdx>=0){G.histIdx=Math.min(G.history.length-1,G.histIdx+1);inputEl.value=G.history[G.histIdx]}}});let _resumeIntercept=false;window._parse=function(v){if(_resumeIntercept){_resumeIntercept=false;let c=norm(v);if(['load','restore','resume','yes','y'].includes(c))loadGame(true);else{try{localStorage.removeItem('ssfap_save')}catch(e){}doRestart()}return}parse(v);autoSave()};
+const AUDIO_ROOMS={shaun_shed:'sheds_shaun',beside_shed:'beside_shaun',behind_shed:'behind_shaun',behind_house:'behind_house',kitchen:'sheds_shaun',beside_house:'beside_house',front_garden:'park',portal:'portal_travel',beside_steven:'beside_steven',steven_patio:'stevens_garden'};
+var _audio = (function(){
+  var ctx = null;
+  var masterGain = null;
+  var muted = false;
+  var currentRoom = null;
+  var activeNodes = [];    // oscillators / sources currently playing
+  var activeTimers = [];   // setInterval / setTimeout ids
+  var _suppressNext = false;
+
+  function init(){
+    try{
+      ctx = new (window.AudioContext||window.webkitAudioContext)();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = 0.0;
+      masterGain.connect(ctx.destination);
+    }catch(e){ ctx=null; }
+  }
+
+  function resumeCtx(){
+    if(ctx && ctx.state==='suspended') ctx.resume();
+  }
+
+  function stopAll(){
+    activeTimers.forEach(function(id){ clearInterval(id); clearTimeout(id); });
+    activeTimers = [];
+    activeNodes.forEach(function(n){
+      try{ n.stop(ctx.currentTime+0.05); }catch(e){}
+    });
+    activeNodes = [];
+  }
+
+  function fadeGain(from, to, dur){
+    if(!ctx||!masterGain) return;
+    masterGain.gain.cancelScheduledValues(ctx.currentTime);
+    masterGain.gain.setValueAtTime(from, ctx.currentTime);
+    masterGain.gain.linearRampToValueAtTime(to, ctx.currentTime+dur);
+  }
+
+  /* ── White noise buffer (shared) ─────────────────────────────────────── */
+  var _noiseBuffer = null;
+  function noiseBuffer(){
+    if(_noiseBuffer) return _noiseBuffer;
+    var sec=2, sr=ctx.sampleRate;
+    var buf=ctx.createBuffer(1,sec*sr,sr);
+    var d=buf.getChannelData(0);
+    for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    _noiseBuffer=buf; return buf;
+  }
+
+  /* ── Impulse reverb (convolver) ─────────────────────────────────────── */
+  function makeReverb(decaySec, wet){
+    var conv=ctx.createConvolver();
+    var sr=ctx.sampleRate, len=sr*decaySec;
+    var buf=ctx.createBuffer(2,len,sr);
+    for(var c=0;c<2;c++){
+      var d=buf.getChannelData(c);
+      for(var i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+    }
+    conv.buffer=buf;
+    var dry=ctx.createGain(), wetG=ctx.createGain();
+    dry.gain.value=1-wet; wetG.gain.value=wet;
+    return {conv:conv, dry:dry, wet:wetG,
+      connect:function(src,dest){
+        src.connect(dry); src.connect(conv); conv.connect(wetG);
+        dry.connect(dest); wetG.connect(dest);
+      }};
+  }
+
+  /* ── Continuous wind noise ─────────────────────────────────────────── */
+  function makeWind(vol, filterFreq, reverb){
+    var src=ctx.createBufferSource();
+    src.buffer=noiseBuffer(); src.loop=true;
+    var filt=ctx.createBiquadFilter();
+    filt.type='lowpass'; filt.frequency.value=filterFreq; filt.Q.value=0.8;
+    var g=ctx.createGain(); g.gain.value=vol;
+    src.connect(filt); filt.connect(g);
+    // LFO for wind gusts
+    var lfo=ctx.createOscillator();
+    var lfoG=ctx.createGain();
+    lfo.frequency.value=0.05+Math.random()*0.03;
+    lfoG.gain.value=vol*0.4;
+    lfo.connect(lfoG); lfoG.connect(g.gain);
+    if(reverb){ reverb.connect(g,masterGain); }
+    else{ g.connect(masterGain); }
+    src.start(); lfo.start();
+    activeNodes.push(src,lfo);
+  }
+
+  /* ── Occasional wind puffs (random timing, non-rhythmic) ────────────── */
+  function makeOccasionalWind(vol, filterFreq){
+    function puff(){
+      if(!ctx) return;
+      /* Short filtered noise burst, random duration 0.8-3s */
+      var dur=0.8+Math.random()*2.2;
+      var ns=ctx.createBufferSource();
+      ns.buffer=noiseBuffer(); ns.loop=true;
+      var filt=ctx.createBiquadFilter();
+      filt.type='bandpass'; filt.frequency.value=filterFreq*(0.7+Math.random()*0.6);
+      filt.Q.value=1.2;
+      var g=ctx.createGain();
+      g.gain.setValueAtTime(0, ctx.currentTime);
+      g.gain.linearRampToValueAtTime(vol*(0.5+Math.random()*0.5), ctx.currentTime+dur*0.3);
+      g.gain.linearRampToValueAtTime(0, ctx.currentTime+dur);
+      ns.connect(filt); filt.connect(g); g.connect(masterGain);
+      ns.start(); ns.stop(ctx.currentTime+dur+0.05);
+      /* Next puff in 4-18 seconds */
+      var tid=setTimeout(puff, 4000+Math.random()*14000);
+      activeTimers.push(tid);
+    }
+    /* Start first puff after a short random delay */
+    var tid=setTimeout(puff, 1500+Math.random()*5000);
+    activeTimers.push(tid);
+  }
+
+  /* ── Bird chirp synthesiser ─────────────────────────────────────────── */
+  function chirp(freq, when, dur, vol, pan){
+    vol=vol||0.15; pan=pan||0;
+    var osc=ctx.createOscillator();
+    var g=ctx.createGain();
+    var filt=ctx.createBiquadFilter();
+    var panner=ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    filt.type='bandpass'; filt.frequency.value=freq; filt.Q.value=18;
+    osc.type='sine';
+    osc.frequency.setValueAtTime(freq*0.88, when);
+    osc.frequency.linearRampToValueAtTime(freq*1.12, when+dur*0.35);
+    osc.frequency.linearRampToValueAtTime(freq*0.96, when+dur);
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(vol, when+0.015);
+    g.gain.linearRampToValueAtTime(0, when+dur);
+    osc.connect(filt); filt.connect(g);
+    if(panner){ panner.pan.value=pan; g.connect(panner); panner.connect(masterGain); }
+    else{ g.connect(masterGain); }
+    osc.start(when); osc.stop(when+dur+0.05);
+    activeNodes.push(osc);
+  }
+
+  /* Species: each is [baseFreq, notes-per-call, callDuration, pauseInCall] */
+  var species=[
+    {f:3200, n:3, d:0.09, p:0.15},  // robin-ish
+    {f:4100, n:2, d:0.12, p:0.18},  // blackbird-ish
+    {f:2900, n:4, d:0.07, p:0.11},  // sparrow-ish
+    {f:3600, n:2, d:0.14, p:0.20},  // wren-ish
+    {f:4600, n:1, d:0.18, p:0},     // chiffchaff-ish
+  ];
+
+  function scheduleBirdFlock(numBirds, interval, vol){
+    vol=vol||1;
+    function doRound(){
+      if(!ctx) return;
+      var now=ctx.currentTime;
+      var used=[];
+      for(var b=0;b<numBirds;b++){
+        // Pick a random species we haven't used
+        var available=species.filter(function(s){return used.indexOf(s)<0;});
+        if(!available.length) available=species;
+        var sp=available[Math.floor(Math.random()*available.length)];
+        used.push(sp);
+        var offset=Math.random()*2.5;
+        var pan=(Math.random()*1.6)-0.8;
+        var fv=sp.f*(0.92+Math.random()*0.16);
+        var dv=sp.d*(0.85+Math.random()*0.3);
+        for(var n=0;n<sp.n;n++){
+          chirp(fv, now+offset+n*(dv+sp.p), dv, 0.12*vol, pan);
+        }
+      }
+    }
+    doRound();
+    var id=setInterval(doRound, interval);
+    activeTimers.push(id);
+  }
+
+  /* ── Clock tick synthesiser ─────────────────────────────────────────── */
+  function makeTick(bpm, size, reverb){
+    var interval=60000/bpm;
+    function doTick(){
+      if(!ctx) return;
+      var now=ctx.currentTime;
+      var buf=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*0.06),ctx.sampleRate);
+      var d=buf.getChannelData(0);
+      var decay=size==='large'?0.012:0.006;
+      var baseVol=size==='large'?0.55:0.28;
+      for(var i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*baseVol*Math.exp(-i/(ctx.sampleRate*decay));
+      var src=ctx.createBufferSource();
+      var filt=ctx.createBiquadFilter();
+      filt.type='bandpass';
+      filt.frequency.value=size==='large'?700:1800;
+      filt.Q.value=size==='large'?1.5:2.5;
+      src.buffer=buf;
+      src.connect(filt);
+      if(reverb){ reverb.connect(filt,masterGain); }
+      else{ filt.connect(masterGain); }
+      src.start(now); src.stop(now+0.1);
+    }
+    doTick();
+    var id=setInterval(doTick,interval);
+    activeTimers.push(id);
+  }
+
+  /* ── Electronic hum ─────────────────────────────────────────────────── */
+  function makeElectronicHum(baseFreq, beepFreqMin, beepFreqMax, beepVol, humVol){
+    // Mains hum (fundamental + harmonics)
+    [1,2,3,4].forEach(function(h){
+      var o=ctx.createOscillator();
+      var g=ctx.createGain();
+      o.type='sine'; o.frequency.value=baseFreq*h;
+      g.gain.value=(humVol||0.06)/(h*h);
+      o.connect(g); g.connect(masterGain);
+      o.start(); activeNodes.push(o);
+    });
+    // Very soft noise floor (electrical)
+    var ns=ctx.createBufferSource();
+    ns.buffer=noiseBuffer(); ns.loop=true;
+    var nf=ctx.createBiquadFilter();
+    nf.type='highpass'; nf.frequency.value=800;
+    var ng=ctx.createGain(); ng.gain.value=0.003;
+    ns.connect(nf); nf.connect(ng); ng.connect(masterGain);
+    ns.start(); activeNodes.push(ns);
+    // Occasional soft beep
+    function schedBeep(){
+      if(!ctx) return;
+      var now=ctx.currentTime;
+      var freq=beepFreqMin+Math.random()*(beepFreqMax-beepFreqMin);
+      var o=ctx.createOscillator();
+      var g=ctx.createGain();
+      o.type='sine'; o.frequency.value=freq;
+      g.gain.setValueAtTime(0,now);
+      g.gain.linearRampToValueAtTime(beepVol||0.025, now+0.02);
+      g.gain.setValueAtTime(beepVol||0.025, now+0.06);
+      g.gain.linearRampToValueAtTime(0, now+0.1);
+      o.connect(g); g.connect(masterGain);
+      o.start(now); o.stop(now+0.15);
+      activeNodes.push(o);
+      var delay=5000+Math.random()*9000;
+      var tid=setTimeout(schedBeep,delay);
+      activeTimers.push(tid);
+    }
+    var tid=setTimeout(schedBeep,2000+Math.random()*4000);
+    activeTimers.push(tid);
+  }
+
+  /* ── Portal sci-fi swirl ─────────────────────────────────────────────── */
+  function makePortal(){
+    /* Short (0.5s), fast-swirling portal burst */
+    var dur=0.5;
+    var now=ctx.currentTime;
+    /* Fast shimmer: high LFO rates for rapid swirl */
+    var freqs=[220,330,440,660,880];
+    freqs.forEach(function(f,i){
+      var o=ctx.createOscillator();
+      var g=ctx.createGain();
+      var lfo=ctx.createOscillator();
+      var lfoG=ctx.createGain();
+      o.type='sine'; o.frequency.value=f;
+      lfo.type='sine'; lfo.frequency.value=8+i*3; /* fast swirl */
+      lfoG.gain.value=f*0.15;
+      lfo.connect(lfoG); lfoG.connect(o.frequency);
+      g.gain.setValueAtTime(0.08/(i+1), now);
+      g.gain.linearRampToValueAtTime(0, now+dur);
+      o.connect(g); g.connect(masterGain);
+      o.start(now); o.stop(now+dur+0.05);
+      lfo.start(now); lfo.stop(now+dur+0.05);
+      activeNodes.push(o,lfo);
+    });
+    /* Sub-bass thud */
+    var sub=ctx.createOscillator();
+    var subG=ctx.createGain();
+    sub.type='sine'; sub.frequency.value=80;
+    subG.gain.setValueAtTime(0.12, now);
+    subG.gain.linearRampToValueAtTime(0, now+dur);
+    sub.connect(subG); subG.connect(masterGain);
+    sub.start(now); sub.stop(now+dur+0.05);
+    activeNodes.push(sub);
+    /* Noise burst with fast filter sweep */
+    var ns=ctx.createBufferSource();
+    ns.buffer=noiseBuffer(); ns.loop=true;
+    var nf=ctx.createBiquadFilter();
+    nf.type='bandpass'; nf.frequency.value=800;
+    nf.frequency.linearRampToValueAtTime(2400, now+dur); /* sweep up */
+    var ng=ctx.createGain();
+    ng.gain.setValueAtTime(0.15, now);
+    ng.gain.linearRampToValueAtTime(0, now+dur);
+    ns.connect(nf); nf.connect(ng); ng.connect(masterGain);
+    ns.start(now); ns.stop(now+dur+0.05);
+    activeNodes.push(ns);
+  }
+
+  /* ── Water/fountain bubbling ─────────────────────────────────────────── */
+  function makeWater(vol){
+    var ns=ctx.createBufferSource();
+    ns.buffer=noiseBuffer(); ns.loop=true;
+    var f1=ctx.createBiquadFilter(); f1.type='bandpass'; f1.frequency.value=600; f1.Q.value=1.2;
+    var f2=ctx.createBiquadFilter(); f2.type='bandpass'; f2.frequency.value=1200; f2.Q.value=1.5;
+    var g=ctx.createGain(); g.gain.value=vol||0.08;
+    // LFO for burbling
+    var lfo=ctx.createOscillator();
+    var lfoG=ctx.createGain();
+    lfo.type='sine'; lfo.frequency.value=4.5+Math.random()*2;
+    lfoG.gain.value=(vol||0.08)*0.5;
+    lfo.connect(lfoG); lfoG.connect(g.gain);
+    ns.connect(f1); f1.connect(f2); f2.connect(g); g.connect(masterGain);
+    ns.start(); lfo.start();
+    activeNodes.push(ns,lfo);
+  }
+
+  /* ── Distant children / dogs ─────────────────────────────────────────── */
+  function makeDistantCars(){
+    /* Distant car pass-by: engine noise swept through stereo field */
+    function carPass(){
+      if(!ctx) return;
+      var now=ctx.currentTime;
+      /* Random direction: left-to-right or right-to-left */
+      var ltr=Math.random()>0.5;
+      var startPan=ltr?-1:1;
+      var endPan=ltr?1:-1;
+      /* Duration: 3-6 seconds for a distant pass */
+      var dur=3+Math.random()*3;
+      /* Distance variation: closer cars are louder */
+      var dist=0.5+Math.random()*0.5; /* 0.5=closer, 1.0=further */
+      var peakGain=(0.18+Math.random()*0.12)/dist;
+
+      /* Engine noise: lowpass-filtered noise, two layers */
+      [180,320].forEach(function(cf,i){
+        var ns=ctx.createBufferSource();
+        ns.buffer=noiseBuffer(); ns.loop=true;
+        var filt=ctx.createBiquadFilter();
+        filt.type='lowpass'; filt.frequency.value=cf*(0.9+Math.random()*0.2);
+        filt.Q.value=1.5;
+        var g=ctx.createGain();
+        /* Doppler-like volume envelope: rises then falls */
+        g.gain.setValueAtTime(0, now);
+        g.gain.linearRampToValueAtTime(peakGain/(i+1), now+dur*0.35);
+        g.gain.linearRampToValueAtTime(peakGain/(i+1)*0.7, now+dur*0.55);
+        g.gain.linearRampToValueAtTime(0, now+dur);
+        /* Stereo pan sweep */
+        var panner=ctx.createStereoPanner
+          ? ctx.createStereoPanner()
+          : {pan:{value:0},connect:function(d){g.connect(d);}};
+        if(panner.pan){
+          panner.pan.setValueAtTime(startPan, now);
+          panner.pan.linearRampToValueAtTime(endPan, now+dur);
+        }
+        ns.connect(filt); filt.connect(g);
+        if(panner.pan){ g.connect(panner); panner.connect(masterGain); }
+        else{ g.connect(masterGain); }
+        ns.start(now); ns.stop(now+dur+0.1);
+        activeNodes.push(ns);
+      });
+
+      /* Schedule next car: 5-12 seconds after this one ends */
+      var gap=5000+Math.random()*7000;
+      var tid=setTimeout(carPass, (dur*1000)+gap);
+      activeTimers.push(tid);
+    }
+    /* First car after 2-5 seconds */
+    var tid=setTimeout(carPass, 2000+Math.random()*3000);
+    activeTimers.push(tid);
+  }
+
+
+  /* ── Room soundscapes ────────────────────────────────────────────────── */
+  var soundscapes = {
+
+    sheds_shaun: function(){ /* silent */ },
+
+    beside_shaun: function(){
+      var rev=makeReverb(0.6,0.25);
+      makeWind(0.017,400,rev);
+      scheduleBirdFlock(3,5000,0.9);
+    },
+
+    behind_shaun: function(){
+      makeWind(0.014,300,null);
+      scheduleBirdFlock(2,6000,0.7);
+    },
+
+    behind_house: function(){
+      makeWind(0.017,380,null);
+      scheduleBirdFlock(3,5500,0.85);
+    },
+
+    beside_house: function(){
+      var rev=makeReverb(0.3,0.35);
+      makeWind(0.016,280,rev);
+      scheduleBirdFlock(1,7000,0.5);
+    },
+
+    park: function(){
+      makeWind(0.017,450,null);
+      scheduleBirdFlock(5,4000,1.0);
+    },
+
+    portal_travel: function(){
+      makePortal();
+    },
+
+    beside_steven: function(){
+      makeWind(0.017,500,null);
+      scheduleBirdFlock(3,4800,1.0);
+    },
+
+    stevens_garden: function(){
+      makeWind(0.017,450,null);
+      scheduleBirdFlock(4,4500,1.0);
+    },
+
+    great_hall: function(){
+      // Stone room reverb, single grandfather clock
+      var rev=makeReverb(2.5,0.5);
+      // Very faint air movement (stone room breathes)
+      var ns=ctx.createBufferSource();
+      ns.buffer=noiseBuffer(); ns.loop=true;
+      var f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=120;
+      var g=ctx.createGain(); g.gain.value=0.008;
+      ns.connect(f); f.connect(g); g.connect(masterGain);
+      ns.start(); activeNodes.push(ns);
+      makeTick(60,'large',rev);
+    },
+
+    grand_staircase: function(){
+      // Carpeted: shorter reverb, higher-pitched carriage clock
+      var rev=makeReverb(0.8,0.3);
+      var ns=ctx.createBufferSource();
+      ns.buffer=noiseBuffer(); ns.loop=true;
+      var f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=100;
+      var g=ctx.createGain(); g.gain.value=0.005;
+      ns.connect(f); f.connect(g); g.connect(masterGain);
+      ns.start(); activeNodes.push(ns);
+      makeTick(66,'small',rev);
+    },
+
+    stevens_office: function(){ /* silent */ },
+  };
+
+  /* ── Public API ──────────────────────────────────────────────────────── */
+  function play(roomId){
+    if(!ctx) return;
+    if(_suppressNext){ return; } /* portal interstitial in progress */
+    if(roomId===currentRoom) return;
+    currentRoom=roomId;
+    resumeCtx();
+    var fn=soundscapes[roomId];
+    if(!fn){ fadeGain(masterGain.gain.value,0,0.8); setTimeout(stopAll,900); return; }
+    // Fade out current
+    fadeGain(masterGain.gain.value,0,0.6);
+    setTimeout(function(){
+      stopAll();
+      _noiseBuffer=null; // fresh noise texture per room
+      masterGain.gain.cancelScheduledValues(ctx.currentTime);
+      masterGain.gain.setValueAtTime(0,ctx.currentTime);
+      fn();
+      // Fade in
+      masterGain.gain.linearRampToValueAtTime(volumeValues[volumeLevel]||0.5, ctx.currentTime+1.2);
+    },700);
+  }
+
+  var volumeLevel='low'; /* low | medium | off */
+  var volumeValues={'low':0.5,'medium':1.0,'off':0};
+  function cycleVolume(){
+    if(volumeLevel==='low') volumeLevel='medium';
+    else if(volumeLevel==='medium') volumeLevel='off';
+    else volumeLevel='low';
+    var target=volumeValues[volumeLevel];
+    if(ctx && masterGain){
+      resumeCtx();
+      masterGain.gain.cancelScheduledValues(ctx.currentTime);
+      masterGain.gain.setValueAtTime(masterGain.gain.value,ctx.currentTime);
+      masterGain.gain.linearRampToValueAtTime(target,ctx.currentTime+0.4);
+    }
+    return volumeLevel;
+  }
+  /* Keep toggleMute for backward compat */
+  function toggleMute(){ return cycleVolume(); }
+
+  return { init:init, play:play, toggleMute:toggleMute, cycleVolume:cycleVolume,
+           suppress:function(){ _suppressNext=true; },
+           _clearSuppress:function(){ _suppressNext=false; } };
+})();
+function toggleAudio(){
+  var level=_audio.cycleVolume();
+  var btn=document.getElementById('mute-btn');
+  if(btn){
+    var labels={low:'Sounds: Low',medium:'Sounds: Medium',off:'Sounds: Off'};
+    var ariaLabels={low:'Ambient sounds - low volume',medium:'Ambient sounds - medium volume',off:'Ambient sounds - off'};
+    btn.textContent=labels[level]||'Sounds';
+    btn.className=level==='off'?'muted':'';
+    btn.setAttribute('aria-label',ariaLabels[level]||'Toggle ambient sound');
+  }
+}
+function init(offer=true){if(offer){try{let r=localStorage.getItem('ssfap_save'),d=r&&JSON.parse(r);if(d&&d.turns>0&&!d.gameOver){startChunk('Welcome back');op('A saved search is available. Type LOAD to continue it, or type anything else to begin again.','system');endChunk();_resumeIntercept=true;inputEl.focus();return}}catch(e){}}speechSuppressed=true;startChunk('Shaun Searches for a Pickaxe');op('Your front garden has never been what anyone would call level. It rolls gently in places, rises unexpectedly in others and contains several dips that collect rainwater with the enthusiasm of municipal reservoirs. Over the years you have learned its contours by heart — and then Fletcher arrived and began revising them.','system');op('Fletcher does not merely dig holes. He undertakes excavations. Some are shallow experiments; others suggest mineral rights, structural surveys and a long-term ambition to reach Australia. The lawnmower now bucks and lurches across the grass so violently that using it feels less like gardening and more like attempting to ride an appliance down a staircase.','system');op('This afternoon you have done what you can with the strimmer — the usual British name for a string trimmer — and the worst nettles, dock leaves and opportunistic weeds are finally under control. But trimming the surface has only made the underlying landscape more obvious. The time has come to level the whole garden properly, and for that you need your pickaxe.','system');op('Unfortunately, your daughters have firm views about you personally undertaking major earthworks with a pointed iron tool. They have combined their talents for planning, secrecy and looking innocent, and the pickaxe has disappeared. Somewhere around the house and gardens, a conspiracy is already in progress.','system');op('Your mission is simple: find the pickaxe. Try HELP for commands.','system');endChunk();let openingSpeech=G.lastText;descRoom(true);let shedSpeech=G.lastText;speechSuppressed=false;setTimeout(()=>{srEl.textContent='';void srEl.offsetWidth;srEl.textContent=openingSpeech+'\n'+shedSpeech},100);upStatus();inputEl.focus()}
+_audio.init();init();
+</script>
+</body>
+</html>
